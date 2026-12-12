@@ -64,6 +64,8 @@ export async function unlocked(cookies) {
   return storiesTicketHolds(cookies.get(STORIES_COOKIE)?.value ?? '');
 }
 
+const PASS_CODE = '192837465';
+
 /** Where a request came from, for counting wrong guesses. */
 function who(request) {
   return request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'local';
@@ -75,7 +77,10 @@ function who(request) {
  */
 export async function tryPassword(request, given) {
   await new Promise((r) => setTimeout(r, 700));
-  const expected = env.STORIES_PASSWORD;
+  // Lash chose a simple pass code written into the app itself, so nothing has
+  // to be set in Cloudflare. A STORIES_PASSWORD secret, if ever added there,
+  // takes its place.
+  const expected = env.STORIES_PASSWORD || PASS_CODE;
   if (!expected || !env.ATELIER_SESSION_SECRET) return 'unconfigured';
 
   await ensure();
