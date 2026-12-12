@@ -1,0 +1,212 @@
+// Where Blood of Icetear Stories keeps everything.
+//
+// The same Cloudflare D1 database the plan and the Mist War already use, so
+// nothing new has to be set up in Cloudflare. Every table here starts with
+// "st_" so it can never collide with theirs, and they create themselves on
+// first use.
+//
+// What lives here:
+//   st_characters  the primary characters you can role play with
+//   st_images      their portraits and reference pictures, with traits read from them
+//   st_docs        uploaded lore documents
+//   st_chunks      those documents cut into pieces the model can read in one go
+//   st_lore        people, places, events, factions and things pulled out of the documents
+//   st_links       which lore matters to which primary character
+//   st_players     characters players have made
+//   st_sessions    adventures, one per player character run
+//   st_messages    every line of every adventure
+//   st_settings    which models to use and how long replies should be
+
+import { env } from 'cloudflare:workers';
+
+export function db() {
+  const d = env.PLAN_DB;
+  if (!d) throw new Error('The stories database is not connected to this site yet.');
+  return d;
+}
+
+export const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS st_misses (ip TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS st_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS st_characters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    aliases TEXT NOT NULL DEFAULT '',
+    basics TEXT NOT NULL DEFAULT '{}',
+    backgrounds TEXT NOT NULL DEFAULT '[]',
+    roles TEXT NOT NULL DEFAULT '[]',
+    dossier TEXT NOT NULL DEFAULT '',
+    dossier_built INTEGER NOT NULL DEFAULT 0,
+    portrait_id INTEGER,
+    published INTEGER NOT NULL DEFAULT 1,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS st_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    character_id INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'reference',
+    mime TEXT NOT NULL,
+    data BLOB NOT NULL,
+    width INTEGER, height INTEGER,
+    traits TEXT NOT NULL DEFAULT '',
+    created INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_images_char ON st_images (character_id)`,
+  `CREATE TABLE IF NOT EXISTS st_docs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    chars INTEGER NOT NULL DEFAULT 0,
+    chunks INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS st_chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_chunks_doc ON st_chunks (doc_id, seq)`,
+  `CREATE VIRTUAL TABLE IF NOT EXISTS st_chunks_fts USING fts5(text, tokenize = 'porter unicode61')`,
+  `CREATE TABLE IF NOT EXISTS st_lore (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    key TEXT NOT NULL UNIQUE,
+    summary TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
+    era TEXT NOT NULL DEFAULT '',
+    related TEXT NOT NULL DEFAULT '[]',
+    sources TEXT NOT NULL DEFAULT '[]',
+    locked INTEGER NOT NULL DEFAULT 0,
+    updated INTEGER NOT NULL
+  )`,
+  `CREATE VIRTUAL TABLE IF NOT EXISTS st_lore_fts USING fts5(name, body, tokenize = 'porter unicode61')`,
+  `CREATE TABLE IF NOT EXISTS st_links (
+    character_id INTEGER NOT NULL,
+    lore_id INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (character_id, lore_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS st_players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT NOT NULL,
+    character_id INTEGER NOT NULL,
+    background TEXT NOT NULL DEFAULT '{}',
+    sheet TEXT NOT NULL DEFAULT '{}',
+    created INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS st_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT NOT NULL,
+    player_id INTEGER NOT NULL,
+    character_id INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    summarized_upto INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_sessions_owner ON st_sessions (owner, updated)`,
+  `CREATE TABLE IF NOT EXISTS st_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_messages_session ON st_messages (session_id, id)`,
+];
+
+let ready = false;
+export async function ensure() {
+  if (ready) return;
+  const d = db();
+  await d.batch(SCHEMA.map((s) => d.prepare(s)));
+  ready = true;
+}
+
+// ---- settings -------------------------------------------------------------
+
+export const DEFAULT_SETTINGS = {
+  // The storyteller. Asked for by name.
+  rpModel: 'thedrummer/cydonia-24b-v4.1',
+  // Reads documents and pictures and builds the character files. Cydonia can
+  // neither see pictures nor reliably answer in strict JSON, so this is a
+  // different model, and it can be changed in the admin settings.
+  extractModel: 'google/gemini-3.8-flash',
+  visionModel: 'google/gemini-3.8-flash',
+  temperature: 0.85,
+  replyTokens: 700,
+  replyWords: 180,
+  loreEntries: 10,
+  loreExcerpts: 3,
+};
+
+export async function getSettings() {
+  await ensure();
+  const { results } = await db().prepare('SELECT key, value FROM st_settings').all();
+  const s = { ...DEFAULT_SETTINGS };
+  for (const r of results) {
+    try { s[r.key] = JSON.parse(r.value); } catch { /* ignore a bad row */ }
+  }
+  return s;
+}
+
+export async function saveSettings(patch) {
+  await ensure();
+  const d = db();
+  const stmts = [];
+  for (const [k, v] of Object.entries(patch)) {
+    if (!(k in DEFAULT_SETTINGS)) continue;
+    stmts.push(d.prepare('INSERT INTO st_settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, JSON.stringify(v)));
+  }
+  if (stmts.length) await d.batch(stmts);
+  return getSettings();
+}
+
+// ---- small helpers ---------------------------------------------------------
+
+export const parse = (s, fallback) => {
+  try { return JSON.parse(s); } catch { return fallback; }
+};
+
+/** A lore entry's identity: its kind and its name, lower case, punctuation gone. */
+export const loreKey = (kind, name) =>
+  `${String(kind).toLowerCase().trim()}|${String(name).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()}`;
+
+/**
+ * Turn free text into a safe full-text query: words only, joined with OR, so
+ * a stray quote or bracket in a message can never break the search.
+ */
+export function ftsQuery(text, max = 24) {
+  const stop = new Set('the a an and or but of to in on at for with from by is are was were be been it its this that these those you your i me my we our he she they them his her their as not no so do does did have has had will would can could should what who whom which when where why how there here then than into onto out up down over under again just also very more most some any all'.split(' '));
+  const words = String(text).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .match(/[a-z][a-z0-9']{2,}/g) ?? [];
+  const seen = new Set();
+  const keep = [];
+  for (const w0 of words) {
+    const w = w0.replace(/'/g, '');
+    if (stop.has(w) || seen.has(w)) continue;
+    seen.add(w);
+    keep.push(`"${w}"`);
+    if (keep.length >= max) break;
+  }
+  return keep.join(' OR ');
+}
+
+export async function indexLore(id, name, body) {
+  const d = db();
+  await d.batch([
+    d.prepare('DELETE FROM st_lore_fts WHERE rowid = ?1').bind(id),
+    d.prepare('INSERT INTO st_lore_fts (rowid, name, body) VALUES (?1, ?2, ?3)').bind(id, name, body),
+  ]);
+}

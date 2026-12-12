@@ -1,0 +1,709 @@
+---
+// Blood of Icetear Stories, the back room: build characters, feed in lore
+// documents, tune the storyteller. Same door and password as the player app.
+import { unlocked } from '../../lib/stories/auth.js';
+import '../../lib/stories/stories.css';
+
+export const prerender = false;
+
+const open = await unlocked(Astro.cookies);
+Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
+---
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Stories admin</title>
+  <link rel="icon" href="/favicon.ico" />
+  <meta name="theme-color" content="#07080b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  {!open && (
+    <div class="door">
+      <form id="door">
+        <img src="/cine/logo-900.webp" alt="Blood of Icetear" />
+        <h1 class="wordmark">Stories <i>admin</i></h1>
+        <input id="pw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Password" required />
+        <button class="btn blood" type="submit">Enter</button>
+        <p class="err" id="doorErr"></p>
+      </form>
+    </div>
+  )}
+
+  {open && (
+    <div class="shell" id="admin">
+      <div class="top">
+        <div class="wordmark">Blood of <b>Icetear</b> <i>Stories</i> · admin</div>
+        <div style="display:flex;gap:8px">
+          <a class="btn small ghost" href="/stories/">Open the app</a>
+          <button class="btn small ghost" id="logout">Lock</button>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button data-tab="chars" class="on">Characters</button>
+        <button data-tab="lore">Lore library</button>
+        <button data-tab="settings">Storyteller settings</button>
+        <button data-tab="import">Import</button>
+      </div>
+
+      <section data-panel="chars">
+        <div class="split">
+          <div>
+            <div class="list" id="charList"></div>
+            <button class="btn small" id="newChar" style="margin-top:10px;width:100%">+ New character</button>
+          </div>
+          <div id="editor"><p class="muted">Pick a character on the left, or make a new one.</p></div>
+        </div>
+      </section>
+
+      <section data-panel="lore" hidden>
+        <div class="panelbox">
+          <h3>Upload lore documents</h3>
+          <p class="muted">PDF, Word, text or spreadsheets, as large as you like. Each document is cut into pieces and the AI reads every piece, pulling out the people, places, events, factions and everything else into the library below. You can leave this tab open while it works, or pause and come back.</p>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
+            <input type="file" id="docFiles" multiple style="max-width:340px" />
+            <button class="btn small" id="pauseRead" hidden>Pause</button>
+          </div>
+          <p id="docStatus" class="muted" style="margin-top:10px"></p>
+          <div class="bar" style="margin-top:8px"><i id="docBar"></i></div>
+          <div id="docList" style="margin-top:12px"></div>
+        </div>
+
+        <div class="panelbox">
+          <h3>The library</h3>
+          <p class="muted" id="loreCounts"></p>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <input id="loreQ" placeholder="Search names and details" style="flex:1;min-width:180px" />
+            <select id="loreKind" style="width:auto"><option value="">Every kind</option></select>
+            <button class="btn small" id="loreNew">+ New entry</button>
+          </div>
+          <div id="loreForm"></div>
+          <div id="loreList" style="margin-top:8px"></div>
+          <button class="btn small ghost" id="loreMore" hidden style="margin-top:10px">Show more</button>
+        </div>
+      </section>
+
+      <section data-panel="settings" hidden>
+        <div class="panelbox">
+          <h3>Storyteller settings</h3>
+          <p class="muted">The storyteller writes every reply in the app. The reader works through your documents, and the eyes describe uploaded pictures. Names are OpenRouter model names.</p>
+          <div class="form2" id="settingsForm"></div>
+          <div class="actions"><span class="ok" id="settingsMsg"></span><button class="btn blood" id="saveSettings">Save settings</button></div>
+        </div>
+        <div class="panelbox">
+          <h3>What is stored</h3>
+          <p class="muted" id="stats">Counting…</p>
+        </div>
+      </section>
+
+      <section data-panel="import" hidden>
+        <div class="panelbox">
+          <h3>Hannarial Icetear, cemented</h3>
+          <p class="muted">Her character file, six treaty-era backgrounds, ten roles, and 31 lore entries written by hand from your novellas, after Ashwinter, during the treaty with Hadrian's empire. Imported lore is locked, so reading more documents later adds around it but never rewrites it. Loading this again refreshes her file and backgrounds but keeps her pictures.</p>
+          <div class="actions"><span id="seedMsg" class="ok"></span><button class="btn blood" id="loadSeed">Load Hannarial</button></div>
+        </div>
+        <div class="panelbox">
+          <h3>Import a prepared file</h3>
+          <p class="muted">For characters and lore written outside the app, for example by Claude. Paste the file or choose it. The shape is <span class="mono">{`{"characters": [...], "lore": [...]}`}</span>.</p>
+          <input type="file" id="importFile" accept=".json,application/json" style="margin-top:12px;max-width:340px" />
+          <textarea id="importText" class="dossier" style="min-height:220px;margin-top:10px" placeholder='{"characters": [], "lore": []}'></textarea>
+          <div class="actions"><span id="importMsg" class="ok"></span><button class="btn blood" id="doImport">Import</button></div>
+        </div>
+      </section>
+    </div>
+  )}
+
+  <script>
+    import { readDocument, KINDS as DOC_KINDS } from '../../lib/atelier-files.js';
+    import seedCharacter from '../../data/stories/hannarial-icetear.json';
+    import seedLore from '../../data/stories/hannarial-lore.json';
+
+    const API = '/api/stories/';
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const img = (id) => (id ? `${API}image/${id}` : '');
+
+    async function call(path, opts = {}) {
+      const init = { method: opts.method || (opts.body !== undefined || opts.form ? 'POST' : 'GET'), headers: {} };
+      if (opts.form) init.body = opts.form;
+      else if (opts.body !== undefined) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+      const r = await fetch(API + path, init);
+      let data = {};
+      try { data = await r.json(); } catch { /* empty */ }
+      if (r.status === 401 && path !== 'login') { location.reload(); throw new Error('Locked.'); }
+      if (!r.ok) throw new Error(data.error || `That did not work (${r.status}).`);
+      return data;
+    }
+
+    // ---- the door ----
+    const door = $('#door');
+    if (door) {
+      door.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = $('button', door);
+        btn.disabled = true;
+        $('#doorErr').textContent = '';
+        try {
+          await call('login', { body: { password: $('#pw').value } });
+          location.reload();
+        } catch (e) {
+          $('#doorErr').textContent = e.message;
+          btn.disabled = false;
+        }
+      });
+    }
+
+    if ($('#admin')) startAdmin();
+
+    function startAdmin() {
+      $('#logout').onclick = async () => { await call('logout', { body: {} }).catch(() => {}); location.reload(); };
+      $$('#tabs button').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+      $('#docFiles').accept = DOC_KINDS;
+      loadChars();
+    }
+
+    function showTab(name) {
+      $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+      $$('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== name));
+      if (name === 'lore') { loadDocs(); loadLore(true); }
+      if (name === 'settings') loadSettings();
+    }
+
+    // =====================================================================
+    // Characters
+    // =====================================================================
+    let chars = [];
+    let current = null;
+
+    const BASICS = [
+      ['title', 'Title', 'input'], ['tagline', 'Tagline, shown on the card', 'input'],
+      ['race', 'Race', 'input'], ['age', 'Age', 'input'], ['gender', 'Gender', 'input'],
+      ['era', 'When the story is set', 'input'], ['home', 'Home', 'input', 'full'],
+      ['appearance', 'Appearance', 'area'], ['personality', 'Personality', 'area'],
+      ['speech', 'How they speak', 'area'], ['role', 'Role in the world', 'area'],
+      ['background', 'Background', 'area'], ['notes', 'Notes', 'area'],
+    ];
+
+    async function loadChars(selectId) {
+      const { characters } = await call('admin/characters');
+      chars = characters;
+      const id = selectId ?? current?.id;
+      const found = chars.find((c) => c.id === id);
+      if (found) current = structuredClone(found);
+      renderList();
+      if (current) renderEditor();
+    }
+
+    // After picture changes: take the new pictures, keep any unsaved typing.
+    async function refreshPictures() {
+      collect();
+      const { characters } = await call('admin/characters');
+      chars = characters;
+      const fresh = chars.find((c) => c.id === current.id);
+      if (fresh) { current.images = fresh.images; current.portrait_id = fresh.portrait_id; }
+      renderList();
+      renderEditor();
+    }
+
+    function renderList() {
+      $('#charList').innerHTML = chars.map((c) => `
+        <button data-id="${c.id}" class="${current?.id === c.id ? 'on' : ''}">
+          <span class="thumb" style="background-image:url('${img(c.portrait_id)}')"></span>
+          <span><b>${esc(c.name)}</b><br><small class="muted">${c.published ? 'In the app' : 'Hidden'} · ${c.linked} lore links</small></span>
+        </button>`).join('') || '<p class="muted">No characters yet.</p>';
+      $$('#charList button').forEach((b) => (b.onclick = () => {
+        current = structuredClone(chars.find((c) => c.id === Number(b.dataset.id)));
+        renderList();
+        renderEditor();
+      }));
+    }
+
+    $('#newChar') && ($('#newChar').onclick = () => {
+      current = { id: null, name: '', aliases: '', published: 1, basics: {}, backgrounds: [], roles: [], dossier: '', images: [] };
+      renderList();
+      renderEditor();
+    });
+
+    // Pull whatever is typed in the editor back into `current`.
+    function collect() {
+      const ed = $('#editor');
+      if (!current || !ed.querySelector('[name=name]')) return;
+      current.name = $('[name=name]', ed).value.trim();
+      current.aliases = $('[name=aliases]', ed).value.trim();
+      current.published = $('[name=published]', ed).checked ? 1 : 0;
+      current.basics = current.basics || {};
+      for (const [k] of BASICS) current.basics[k] = $(`[name=b_${k}]`, ed).value;
+      current.backgrounds = $$('.bg-item', ed).map((it) => ({
+        name: $('[data-f=name]', it).value, era: $('[data-f=era]', it).value,
+        description: $('[data-f=description]', it).value, opening: $('[data-f=opening]', it).value,
+      }));
+      current.roles = $$('.role-item', ed).map((it) => ({ name: $('[data-f=name]', it).value, description: $('[data-f=description]', it).value }));
+      current.dossier = $('[name=dossier]', ed).value;
+    }
+
+    function renderEditor() {
+      const c = current;
+      const field = ([k, label, type, full]) => `<div class="${type === 'area' || full ? 'full' : ''}"><label>${label}</label>${
+        type === 'area' ? `<textarea name="b_${k}" rows="3">${esc(c.basics?.[k])}</textarea>` : `<input name="b_${k}" value="${esc(c.basics?.[k])}" />`}</div>`;
+      $('#editor').innerHTML = `
+        <div class="panelbox">
+          <h3>Basic details</h3>
+          <p class="muted">The starting point. The AI matches everything in your lore to the character described here.</p>
+          <div class="form2">
+            <div><label>Name</label><input name="name" value="${esc(c.name)}" /></div>
+            <div><label>Also known as, comma separated</label><input name="aliases" value="${esc(c.aliases)}" /></div>
+            ${BASICS.map(field).join('')}
+            <div class="full"><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink2)">
+              <input type="checkbox" name="published" style="width:auto" ${c.published ? 'checked' : ''} /> Show this character in the app</label></div>
+          </div>
+        </div>
+
+        <div class="panelbox">
+          <h3>Pictures</h3>
+          ${c.id ? `<p class="muted">Upload as many as you like. The AI looks at each one and writes down what it sees, so the storyteller describes them correctly. The portrait is the background of the chat room.</p>
+            <input type="file" id="picFiles" accept="image/*" multiple style="margin-top:12px;max-width:340px" />
+            <p id="picStatus" class="muted" style="margin-top:8px"></p>
+            <div class="pics">${(c.images || []).map((p) => `
+              <div class="pic" data-id="${p.id}">
+                <div class="im" style="background-image:url('${img(p.id)}')">${c.portrait_id === p.id ? '<span>Portrait</span>' : ''}</div>
+                <div class="b">
+                  <textarea data-traits placeholder="What the AI sees will appear here">${esc(p.traits)}</textarea>
+                  <div class="btns">
+                    <button class="btn small" data-act="read">Read with AI</button>
+                    <button class="btn small" data-act="traits">Save notes</button>
+                    ${c.portrait_id === p.id ? '' : '<button class="btn small" data-act="portrait">Use as portrait</button>'}
+                    <button class="btn small ghost" data-act="delete">Delete</button>
+                  </div>
+                </div>
+              </div>`).join('')}</div>`
+          : '<p class="muted">Save the character first, then pictures can be added.</p>'}
+        </div>
+
+        <div class="panelbox">
+          <h3>Backgrounds</h3>
+          <p class="muted">The moments a player can start in. The opening is the first scene the storyteller sets.</p>
+          <div id="bgs">${(c.backgrounds || []).map((b) => `
+            <div class="item bg-item">
+              <div class="head"><input data-f="name" placeholder="Name" value="${esc(b.name)}" /><button class="btn small ghost" data-rm>Remove</button></div>
+              <input data-f="era" placeholder="When" value="${esc(b.era)}" style="margin-top:8px" />
+              <textarea data-f="description" placeholder="What is happening" rows="3" style="margin-top:8px">${esc(b.description)}</textarea>
+              <textarea data-f="opening" placeholder="The opening scene" rows="2" style="margin-top:8px">${esc(b.opening)}</textarea>
+            </div>`).join('')}</div>
+          <button class="btn small" id="addBg" style="margin-top:10px">+ Add background</button>
+        </div>
+
+        <div class="panelbox">
+          <h3>Roles</h3>
+          <p class="muted">Who the player can be in this world.</p>
+          <div id="roles">${(c.roles || []).map((r) => `
+            <div class="item role-item">
+              <div class="head"><input data-f="name" placeholder="Role" value="${esc(r.name)}" /><button class="btn small ghost" data-rm>Remove</button></div>
+              <textarea data-f="description" rows="2" placeholder="Short description" style="margin-top:8px">${esc(r.description)}</textarea>
+            </div>`).join('')}</div>
+          <button class="btn small" id="addRole" style="margin-top:10px">+ Add role</button>
+        </div>
+
+        <div class="panelbox">
+          <h3>Character file</h3>
+          <p class="muted">What the storyteller knows about this character, word for word. Edit it freely. The button below has the AI rebuild it from the lore library, and fills in backgrounds and roles only if those lists are empty.</p>
+          <textarea name="dossier" class="dossier" style="margin-top:10px">${esc(c.dossier)}</textarea>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+            ${c.id ? '<button class="btn small" id="buildDossier">Build character file from the lore</button>' : ''}
+            <span id="dossierMsg" class="muted"></span>
+          </div>
+          <div id="links" style="margin-top:12px"></div>
+        </div>
+
+        <div class="actions">
+          ${c.id ? '<button class="btn ghost" id="delChar">Delete character</button>' : ''}
+          <span id="saveMsg" class="ok"></span>
+          <button class="btn blood" id="saveChar">Save character</button>
+        </div>`;
+
+      $('#saveChar').onclick = saveChar;
+      $('#delChar') && ($('#delChar').onclick = deleteChar);
+      $('#addBg').onclick = () => { collect(); current.backgrounds.push({ name: '', era: '', description: '', opening: '' }); renderEditor(); };
+      $('#addRole').onclick = () => { collect(); current.roles.push({ name: '', description: '' }); renderEditor(); };
+      $$('[data-rm]').forEach((b) => (b.onclick = () => { b.closest('.item').remove(); collect(); }));
+      $('#buildDossier') && ($('#buildDossier').onclick = buildDossier);
+      $('#picFiles') && ($('#picFiles').onchange = (ev) => uploadPictures([...ev.target.files]));
+      $$('.pic').forEach(wirePicture);
+      if (c.id) loadLinks(c.id);
+    }
+
+    async function saveChar() {
+      collect();
+      const msg = $('#saveMsg');
+      if (!current.name) { msg.textContent = 'It needs a name.'; return; }
+      msg.textContent = 'Saving…';
+      try {
+        const { id } = await call('admin/character', { body: { ...current, published: !!current.published } });
+        current.id = id;
+        await loadChars(id);
+        $('#saveMsg').textContent = 'Saved.';
+      } catch (e) { msg.textContent = e.message; }
+    }
+
+    async function deleteChar() {
+      if (!confirm(`Delete ${current.name}, their pictures, and every adventure anyone has played with them? This cannot be undone.`)) return;
+      await call(`admin/character/${current.id}`, { method: 'DELETE' });
+      current = null;
+      $('#editor').innerHTML = '<p class="muted">Deleted.</p>';
+      loadChars();
+    }
+
+    async function buildDossier() {
+      collect();
+      if (current.dossier.trim() && !confirm('This replaces the character file with a new one the AI writes from the lore library. Your backgrounds and roles stay. Continue?')) return;
+      const msg = $('#dossierMsg');
+      const btn = $('#buildDossier');
+      btn.disabled = true;
+      msg.textContent = 'Saving, then reading the library. This can take a minute or two…';
+      try {
+        await call('admin/character', { body: { ...current, published: !!current.published } });
+        const r = await call(`admin/character/${current.id}/dossier`, { body: {} });
+        await loadChars(current.id);
+        $('#dossierMsg').textContent = `Done. Used ${r.loreUsed} lore entries and ${r.passagesUsed} passages from your documents.`;
+      } catch (e) {
+        msg.textContent = e.message;
+        btn.disabled = false;
+      }
+    }
+
+    async function loadLinks(id) {
+      try {
+        const { links } = await call(`admin/character/${id}/links`);
+        if (!links.length) { $('#links').innerHTML = '<p class="muted">No lore linked yet.</p>'; return; }
+        $('#links').innerHTML = `<label>Lore linked to this character (${links.length})</label>` +
+          links.map((l) => `<span class="tag" title="${esc(l.note || l.summary)}">${esc(l.name)}</span>`).join(' ');
+      } catch { /* not important */ }
+    }
+
+    // Shrink in the browser, so even a huge photograph uploads quickly.
+    async function shrink(file) {
+      const bmp = await createImageBitmap(file);
+      let edge = 1600;
+      for (;;) {
+        const scale = Math.min(1, edge / Math.max(bmp.width, bmp.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(bmp.width * scale);
+        cv.height = Math.round(bmp.height * scale);
+        const ctx = cv.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.86));
+        if (blob.size < 1_300_000 || edge < 600) return { blob, width: cv.width, height: cv.height };
+        edge = Math.round(edge * 0.8);
+      }
+    }
+
+    async function uploadPictures(files) {
+      const status = $('#picStatus');
+      const id = current.id;
+      for (let i = 0; i < files.length; i++) {
+        status.textContent = `Uploading picture ${i + 1} of ${files.length}…`;
+        try {
+          const { blob, width, height } = await shrink(files[i]);
+          const form = new FormData();
+          form.append('file', blob, 'picture.jpg');
+          form.append('characterId', id);
+          form.append('width', width);
+          form.append('height', height);
+          const { id: picId } = await call('admin/image', { form });
+          status.textContent = `The AI is looking at picture ${i + 1} of ${files.length}…`;
+          await call(`admin/image/${picId}/read`, { body: {} }).catch(() => {});
+        } catch (e) {
+          status.textContent = `${files[i].name}: ${e.message}`;
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+      if (current?.id === id) await refreshPictures();
+      $('#picStatus') && ($('#picStatus').textContent = 'Done.');
+    }
+
+    function wirePicture(el) {
+      const id = Number(el.dataset.id);
+      const ta = $('[data-traits]', el);
+      $$('[data-act]', el).forEach((b) => (b.onclick = async () => {
+        const act = b.dataset.act;
+        b.disabled = true;
+        try {
+          if (act === 'read') { b.textContent = 'Looking…'; const r = await call(`admin/image/${id}/read`, { body: {} }); ta.value = r.traits; b.textContent = 'Read with AI'; }
+          if (act === 'traits') { await call(`admin/image/${id}/traits`, { body: { traits: ta.value } }); b.textContent = 'Saved'; }
+          if (act === 'portrait') { await call(`admin/image/${id}/portrait`, { body: {} }); await refreshPictures(); }
+          if (act === 'delete') { if (!confirm('Delete this picture?')) { b.disabled = false; return; } await call(`admin/image/${id}`, { method: 'DELETE' }); await refreshPictures(); }
+        } catch (e) { alert(e.message); }
+        b.disabled = false;
+      }));
+    }
+
+    // =====================================================================
+    // Documents
+    // =====================================================================
+    let paused = false;
+    let reading = false;
+
+    $('#docFiles') && ($('#docFiles').onchange = async (ev) => {
+      const files = [...ev.target.files];
+      ev.target.value = '';
+      for (const f of files) await addDocument(f);
+      readEverything();
+    });
+    $('#pauseRead') && ($('#pauseRead').onclick = () => { paused = true; $('#docStatus').textContent = 'Pausing after the pieces already being read…'; });
+
+    // Cut on paragraph breaks into pieces of about 12,000 characters.
+    function cut(text, size = 12000) {
+      const paras = text.split(/\n{2,}/);
+      const out = [];
+      let cur = '';
+      for (const p of paras) {
+        if (cur && cur.length + p.length + 2 > size) { out.push(cur); cur = ''; }
+        if (p.length > size) {
+          for (let i = 0; i < p.length; i += size) out.push(p.slice(i, i + size));
+          continue;
+        }
+        cur += (cur ? '\n\n' : '') + p;
+      }
+      if (cur.trim()) out.push(cur);
+      return out;
+    }
+
+    async function addDocument(file) {
+      const status = $('#docStatus');
+      try {
+        status.textContent = `Opening ${file.name}…`;
+        const text = await readDocument(file, (m) => (status.textContent = `${file.name}: ${m}`));
+        if (!text.trim()) throw new Error('No text was found in it.');
+        const pieces = cut(text);
+        const { id } = await call('admin/doc', { body: { title: file.name } });
+        for (let i = 0; i < pieces.length; i += 40) {
+          status.textContent = `Storing ${file.name}, piece ${Math.min(i + 40, pieces.length)} of ${pieces.length}…`;
+          await call(`admin/doc/${id}/chunks`, { body: { start: i, chunks: pieces.slice(i, i + 40) } });
+        }
+        status.textContent = `${file.name} stored in ${pieces.length} pieces.`;
+      } catch (e) {
+        status.textContent = `${file.name}: ${e.message}`;
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      await loadDocs();
+    }
+
+    async function readEverything(onlyDoc) {
+      if (reading) return;
+      reading = true;
+      paused = false;
+      $('#pauseRead').hidden = false;
+      const status = $('#docStatus');
+      const bar = $('#docBar');
+      try {
+        const { docs } = await call('admin/docs');
+        const queue = [];
+        for (const d of docs) {
+          if (onlyDoc && d.id !== onlyDoc) continue;
+          const { pending } = await call(`admin/doc/${d.id}/pending`);
+          for (const cid of pending) queue.push({ cid, title: d.title });
+        }
+        const total = queue.length;
+        let done = 0;
+        let failed = [];
+        let found = 0;
+        const worker = async () => {
+          while (queue.length && !paused) {
+            const job = queue.shift();
+            try {
+              const r = await call(`admin/chunk/${job.cid}/read`, { body: {} });
+              found += r.saved || 0;
+            } catch { failed.push(job); }
+            done++;
+            bar.style.width = `${Math.round((done / Math.max(1, total)) * 100)}%`;
+            status.textContent = `Reading: ${done} of ${total} pieces, ${found} lore entries saved so far. Now in ${job.title}.`;
+          }
+        };
+        if (total) {
+          await Promise.all([worker(), worker(), worker()]);
+          // One more careful pass at anything that failed, one at a time.
+          if (failed.length && !paused) {
+            queue.push(...failed);
+            failed = [];
+            await worker();
+          }
+        }
+        status.textContent = paused ? `Paused with ${queue.length} pieces still to read.`
+          : total ? `Finished. ${found} lore entries saved${failed.length ? `, ${failed.length} pieces could not be read (try again later)` : ''}.` : 'Nothing left to read.';
+      } catch (e) {
+        status.textContent = e.message;
+      }
+      reading = false;
+      $('#pauseRead').hidden = true;
+      loadDocs();
+      loadLore(true);
+    }
+
+    async function loadDocs() {
+      const { docs } = await call('admin/docs');
+      $('#docList').innerHTML = docs.map((d) => `
+        <div class="row">
+          <div class="grow"><b>${esc(d.title)}</b><small>${Math.round(d.chars / 1000)}k characters · ${d.done} of ${d.chunks} pieces read${d.failed ? ` · ${d.failed} failed` : ''}</small></div>
+          ${d.done < d.chunks ? `<button class="btn small" data-read="${d.id}">Read the rest</button>` : ''}
+          <button class="btn small ghost" data-del="${d.id}">Remove</button>
+        </div>`).join('') || '<p class="muted">No documents yet.</p>';
+      $$('[data-read]').forEach((b) => (b.onclick = () => readEverything(Number(b.dataset.read))));
+      $$('[data-del]').forEach((b) => (b.onclick = async () => {
+        if (!confirm('Remove this document? The lore already taken from it stays in the library.')) return;
+        await call(`admin/doc/${b.dataset.del}`, { method: 'DELETE' });
+        loadDocs();
+      }));
+    }
+
+    // =====================================================================
+    // Lore
+    // =====================================================================
+    const LORE_KINDS = ['person', 'place', 'event', 'faction', 'race', 'creature', 'deity', 'item', 'concept'];
+    let loreOffset = 0;
+    let loreRows = [];
+    let loreTimer;
+
+    if ($('#loreQ')) {
+      $('#loreKind').innerHTML += LORE_KINDS.map((k) => `<option>${k}</option>`).join('');
+      $('#loreQ').oninput = () => { clearTimeout(loreTimer); loreTimer = setTimeout(() => loadLore(true), 300); };
+      $('#loreKind').onchange = () => loadLore(true);
+      $('#loreMore').onclick = () => loadLore(false);
+      $('#loreNew').onclick = () => loreEditor({ kind: 'person', name: '', era: '', summary: '', details: '', related: [] });
+    }
+
+    async function loadLore(fresh) {
+      if (fresh) { loreOffset = 0; loreRows = []; }
+      const q = encodeURIComponent($('#loreQ').value.trim());
+      const kind = encodeURIComponent($('#loreKind').value);
+      const { lore, counts } = await call(`admin/lore?q=${q}&kind=${kind}&offset=${loreOffset}`);
+      loreRows = loreRows.concat(lore);
+      loreOffset += lore.length;
+      const total = counts.reduce((a, c) => a + c.n, 0);
+      $('#loreCounts').textContent = total ? `${total} entries: ` + counts.map((c) => `${c.n} ${c.kind}`).join(', ') : 'The library is empty. Upload documents above, or load Hannarial from the Import tab.';
+      $('#loreMore').hidden = lore.length < 60;
+      $('#loreList').innerHTML = loreRows.map((l, i) => `
+        <details class="lore">
+          <summary><span class="tag">${esc(l.kind)}</span><b>${esc(l.name)}</b>${l.locked ? ' <span class="muted" title="Hand-written or imported, never rewritten by the AI">· locked</span>' : ''}
+            <div class="muted" style="font-size:13px;margin-top:2px">${esc(l.summary)}</div></summary>
+          <div style="margin-top:8px;white-space:pre-wrap;font-size:14px;color:var(--ink2)">${esc(l.details)}</div>
+          ${l.era ? `<p class="muted" style="font-size:13px;margin-top:6px">When: ${esc(l.era)}</p>` : ''}
+          ${l.related?.length ? `<p class="muted" style="font-size:13px">Related: ${esc(l.related.join(', '))}</p>` : ''}
+          <div style="margin-top:8px;display:flex;gap:8px"><button class="btn small" data-edit="${i}">Edit</button><button class="btn small ghost" data-ldel="${l.id}">Delete</button></div>
+        </details>`).join('');
+      $$('[data-edit]').forEach((b) => (b.onclick = () => loreEditor(loreRows[Number(b.dataset.edit)])));
+      $$('[data-ldel]').forEach((b) => (b.onclick = async () => {
+        if (!confirm('Delete this lore entry?')) return;
+        await call(`admin/lore/${b.dataset.ldel}`, { method: 'DELETE' });
+        loadLore(true);
+      }));
+    }
+
+    function loreEditor(l) {
+      const box = $('#loreForm');
+      box.innerHTML = `
+        <div class="item" style="margin-top:12px">
+          <div class="form2">
+            <div><label>Kind</label><select data-f="kind">${LORE_KINDS.map((k) => `<option ${k === l.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+            <div><label>Name</label><input data-f="name" value="${esc(l.name)}" /></div>
+            <div class="full"><label>When</label><input data-f="era" value="${esc(l.era)}" /></div>
+            <div class="full"><label>Summary, one or two lines</label><textarea data-f="summary" rows="2">${esc(l.summary)}</textarea></div>
+            <div class="full"><label>Details</label><textarea data-f="details" rows="7">${esc(l.details)}</textarea></div>
+            <div class="full"><label>Related, comma separated</label><input data-f="related" value="${esc((l.related || []).join(', '))}" /></div>
+          </div>
+          <p class="muted" style="font-size:13px;margin-top:8px">Saving locks this entry, so the AI never rewrites it.</p>
+          <div class="actions"><span class="err" id="loreErr"></span><button class="btn ghost small" id="loreCancel">Cancel</button><button class="btn blood small" id="loreSave">Save entry</button></div>
+        </div>`;
+      $('#loreCancel').onclick = () => (box.innerHTML = '');
+      $('#loreSave').onclick = async () => {
+        const get = (f) => $(`[data-f=${f}]`, box).value;
+        try {
+          await call('admin/lore', { body: { id: l.id, kind: get('kind'), name: get('name'), era: get('era'), summary: get('summary'), details: get('details'), related: get('related') } });
+          box.innerHTML = '';
+          loadLore(true);
+        } catch (e) { $('#loreErr').textContent = e.message; }
+      };
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // =====================================================================
+    // Settings
+    // =====================================================================
+    const SETTINGS = [
+      ['rpModel', 'Storyteller model', 'The uncensored model that writes every reply.'],
+      ['extractModel', 'Document reader model', 'Reads documents and writes character files. Needs to be good at careful, structured work.'],
+      ['visionModel', 'Picture model', 'Looks at uploaded pictures. Must be able to see images.'],
+      ['temperature', 'Creativity, 0 to 2', 'Higher is wilder and less predictable. 0.85 is a good middle.'],
+      ['replyWords', 'Reply length in words', 'Roughly how long each reply should be.'],
+      ['replyTokens', 'Hard reply limit', 'The most the storyteller may write at once, in tokens (about three quarters of a word each).'],
+      ['loreEntries', 'Lore entries per reply', 'How many library entries are pulled in for each reply.'],
+      ['loreExcerpts', 'Document passages per reply', 'How many original passages from your documents are pulled in.'],
+    ];
+
+    async function loadSettings() {
+      const { settings } = await call('admin/settings');
+      $('#settingsForm').innerHTML = SETTINGS.map(([k, label, help]) => `
+        <div class="${k.endsWith('Model') ? 'full' : ''}"><label>${label}</label><input data-s="${k}" value="${esc(settings[k])}" /><small class="muted">${help}</small></div>`).join('');
+      $('#saveSettings').onclick = async () => {
+        const patch = {};
+        $$('[data-s]').forEach((i) => (patch[i.dataset.s] = i.dataset.s.endsWith('Model') ? i.value.trim() : Number(i.value)));
+        await call('admin/settings', { body: patch });
+        $('#settingsMsg').textContent = 'Saved.';
+        setTimeout(() => ($('#settingsMsg').textContent = ''), 2500);
+      };
+      const st = await call('admin/stats');
+      $('#stats').textContent = `${st.characters} characters, ${st.lore} lore entries, ${st.docs} documents in ${st.chunks} pieces (${st.chunksDone} read), ${st.adventures} adventures played.`;
+    }
+
+    // =====================================================================
+    // Import
+    // =====================================================================
+    if ($('#loadSeed')) {
+      $('#loadSeed').onclick = async () => {
+        const msg = $('#seedMsg');
+        msg.textContent = 'Loading…';
+        try {
+          const r = await call('admin/import', { body: { characters: [seedCharacter], lore: seedLore } });
+          msg.textContent = `Done. ${r.characters} character and ${r.lore} lore entries loaded.`;
+          // First time only: her card art from the site becomes her portrait.
+          const { characters } = await call('admin/characters');
+          const her = characters.find((c) => c.name === seedCharacter.name);
+          if (her && !her.images.length) {
+            msg.textContent = 'Adding her portrait from the card art…';
+            const { blob, width, height } = await shrink(await (await fetch('/images/cards/hannarial.webp')).blob());
+            const form = new FormData();
+            form.append('file', blob, 'hannarial.jpg');
+            form.append('characterId', her.id);
+            form.append('kind', 'portrait');
+            form.append('width', width);
+            form.append('height', height);
+            const { id: picId } = await call('admin/image', { form });
+            msg.textContent = 'The AI is looking at her portrait…';
+            await call(`admin/image/${picId}/read`, { body: {} }).catch(() => {});
+            msg.textContent = `Done. ${r.characters} character, ${r.lore} lore entries, and her portrait loaded.`;
+          }
+          loadChars();
+        } catch (e) { msg.textContent = e.message; }
+      };
+      $('#importFile').onchange = async (ev) => { const f = ev.target.files[0]; if (f) $('#importText').value = await f.text(); };
+      $('#doImport').onclick = async () => {
+        const msg = $('#importMsg');
+        let data;
+        try { data = JSON.parse($('#importText').value); } catch { msg.textContent = 'That is not valid JSON.'; return; }
+        if (Array.isArray(data)) data = { lore: data };
+        if (data.name && !data.characters) data = { characters: [data] };
+        try {
+          const r = await call('admin/import', { body: data });
+          msg.textContent = `Done. ${r.characters} characters and ${r.lore} lore entries.`;
+          loadChars();
+        } catch (e) { msg.textContent = e.message; }
+      };
+    }
+  </script>
+</body>
+</html>
