@@ -51,7 +51,7 @@ export async function readChunk(chunkId) {
     const { data } = await askJSON(settings.extractModel, [
       { role: 'system', content: system },
       { role: 'user', content: user },
-    ], { maxTokens: 8000 });
+    ], { maxTokens: 8000, purpose: 'Reading documents' });
     const entries = Array.isArray(data?.entries) ? data.entries : [];
     const saved = await mergeEntries(entries, chunk.doc_id);
     await d.prepare("UPDATE st_chunks SET done = 1, error = '' WHERE id = ?1").bind(chunkId).run();
@@ -220,7 +220,7 @@ export async function buildDossier(characterId) {
   const { data, usage } = await askJSON(settings.extractModel, [
     { role: 'system', content: system },
     { role: 'user', content: user },
-  ], { maxTokens: 12000, temperature: 0.3 });
+  ], { maxTokens: 12000, temperature: 0.3, purpose: 'Building character files' });
 
   const dossier = clip(data?.dossier, 30000);
   if (!dossier) throw new Error('The model did not return a character file.');
@@ -275,7 +275,7 @@ export async function readImage(imageId) {
       { type: 'text', text: `This is ${img.name}.` },
       { type: 'image_url', image_url: { url } },
     ] },
-  ], { maxTokens: 1200 });
+  ], { maxTokens: 1200, purpose: 'Reading pictures' });
 
   const traits = clip(data?.traits, 2500);
   await d.prepare('UPDATE st_images SET traits = ?2 WHERE id = ?1').bind(imageId, traits).run();

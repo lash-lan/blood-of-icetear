@@ -16,6 +16,7 @@
 //   st_sessions    adventures, one per player character run
 //   st_messages    every line of every adventure
 //   st_settings    which models to use and how long replies should be
+//   st_usage       every call to OpenRouter, with its model and cost
 
 import { env } from 'cloudflare:workers';
 
@@ -124,6 +125,17 @@ const SCHEMA = [
     created INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS st_messages_session ON st_messages (session_id, id)`,
+  // One row per call to OpenRouter: which model, what for, and what it cost.
+  `CREATE TABLE IF NOT EXISTS st_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    model TEXT NOT NULL,
+    purpose TEXT NOT NULL,
+    tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0,
+    cost REAL
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_usage_at ON st_usage (at)`,
 ];
 
 let ready = false;
@@ -209,4 +221,15 @@ export async function indexLore(id, name, body) {
     d.prepare('DELETE FROM st_lore_fts WHERE rowid = ?1').bind(id),
     d.prepare('INSERT INTO st_lore_fts (rowid, name, body) VALUES (?1, ?2, ?3)').bind(id, name, body),
   ]);
+}
+
+/** Note one OpenRouter call. Never lets a bookkeeping problem break a reply. */
+export async function logUsage(model, purpose, usage) {
+  try {
+    await ensure();
+    await db().prepare('INSERT INTO st_usage (at, model, purpose, tokens_in, tokens_out, cost) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+      .bind(Date.now(), String(model).slice(0, 120), String(purpose).slice(0, 40),
+        Number(usage?.prompt_tokens) || 0, Number(usage?.completion_tokens) || 0,
+        Number.isFinite(Number(usage?.cost)) ? Number(usage.cost) : null).run();
+  } catch { /* the reply matters more than the ledger */ }
 }

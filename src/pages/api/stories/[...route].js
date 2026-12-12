@@ -4,11 +4,13 @@
 // Players are told apart by a random device code their phone keeps, so each
 // phone sees only its own adventures. There are no accounts.
 
-import { db, ensure, json, parse, getSettings, saveSettings, loreKey, indexLore } from '../../../lib/stories/db.js';
+import { db, ensure, json, parse, getSettings, saveSettings, loreKey, indexLore, logUsage } from '../../../lib/stories/db.js';
 import { tryPassword, unlocked, issueStoriesTicket, STORIES_COOKIE, storiesCookieOptions } from '../../../lib/stories/auth.js';
 import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } from '../../../lib/stories/extract.js';
 import { buildMessages, foldIfNeeded } from '../../../lib/stories/prompt.js';
 import { askStream } from '../../../lib/stories/llm.js';
+
+import { env } from 'cloudflare:workers';
 
 export const prerender = false;
 
@@ -208,6 +210,7 @@ async function chat(x) {
   (async () => {
     let full = '';
     let buffer = '';
+    let usage = null;
     const reader = upstream.body.getReader();
     try {
       for (;;) {
@@ -222,7 +225,9 @@ async function chat(x) {
           const data = line.slice(5).trim();
           if (data === '[DONE]') continue;
           try {
-            const piece = JSON.parse(data)?.choices?.[0]?.delta?.content;
+            const parsed = JSON.parse(data);
+            if (parsed?.usage) usage = { ...parsed.usage, model: parsed.model };
+            const piece = parsed?.choices?.[0]?.delta?.content;
             if (piece) {
               full += piece;
               await writer.write(enc.encode(piece));
@@ -233,6 +238,7 @@ async function chat(x) {
     } catch {
       await writer.write(enc.encode('\n\n[The connection to the storyteller broke. Try again.]')).catch(() => {});
     } finally {
+      await logUsage(usage?.model || settings.rpModel, 'Story replies', usage);
       const reply = cleanReply(full);
       if (reply) {
         await d.prepare("INSERT INTO st_messages (session_id, role, content, created) VALUES (?1, 'assistant', ?2, ?3)").bind(session.id, reply, Date.now()).run();
@@ -525,6 +531,28 @@ async function admin(method, b, c, e, { request, url, d }) {
     }
   }
 
+  // what has been spent, from OpenRouter itself and from the app's own ledger
+  if (b === 'usage' && method === 'GET') {
+    const now = Date.now();
+    const day = now - 86400000;
+    const week = now - 7 * 86400000;
+    const month = now - 30 * 86400000;
+    const { results: byModel } = await d.prepare(`SELECT model, purpose, COUNT(*) AS calls,
+        SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out,
+        SUM(CASE WHEN at >= ?1 THEN cost ELSE 0 END) AS day,
+        SUM(CASE WHEN at >= ?2 THEN cost ELSE 0 END) AS week,
+        SUM(CASE WHEN at >= ?3 THEN cost ELSE 0 END) AS month,
+        SUM(cost) AS total
+      FROM st_usage GROUP BY model, purpose ORDER BY total DESC`).bind(day, week, month).all();
+    const { results: recent } = await d.prepare('SELECT at, model, purpose, tokens_in, tokens_out, cost FROM st_usage ORDER BY id DESC LIMIT 30').all();
+    const since = await d.prepare('SELECT MIN(at) AS at FROM st_usage').first();
+    return json({
+      openrouter: await openRouterAccount(),
+      models: await getSettings(),
+      byModel, recent, ledgerSince: since?.at ?? null,
+    });
+  }
+
   if (b === 'stats' && method === 'GET') {
     const one = async (sql) => (await d.prepare(sql).first())?.n ?? 0;
     return json({
@@ -538,6 +566,23 @@ async function admin(method, b, c, e, { request, url, d }) {
   }
 
   return bad('Unknown request.', 404);
+}
+
+// The live key's own spending and the account balance, straight from
+// OpenRouter. Covers everything the key is used for, not only this app.
+async function openRouterAccount() {
+  const key = env.OPENROUTER_API_KEY;
+  if (!key) return { error: 'No OpenRouter key is set on the server.' };
+  const get = async (path) => {
+    const r = await fetch(`https://openrouter.ai/api/v1/${path}`, { headers: { authorization: `Bearer ${key}` } });
+    if (!r.ok) return null;
+    return (await r.json().catch(() => null))?.data ?? null;
+  };
+  const [k, c] = await Promise.all([get('key'), get('credits')]);
+  return {
+    key: k ? { today: k.usage_daily, week: k.usage_weekly, month: k.usage_monthly, total: k.usage, limit: k.limit, remaining: k.limit_remaining } : null,
+    credits: c ? { bought: c.total_credits, used: c.total_usage, left: c.total_credits - c.total_usage } : null,
+  };
 }
 
 // ---- Astro entry points -----------------------------------------------------

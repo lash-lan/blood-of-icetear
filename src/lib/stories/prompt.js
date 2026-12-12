@@ -73,7 +73,7 @@ export async function foldIfNeeded(session, settings) {
   const { text } = await askText(settings.rpModel, [
     { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, wounds, items gained or lost, relationships changed, and where everyone is now. Keep every name. Keep it under 700 words. Write nothing but the summary.' },
     { role: 'user', content: `THE SUMMARY SO FAR\n${session.summary || '(the story has just begun)'}\n\nWHAT HAPPENED SINCE\n${transcript}` },
-  ], { maxTokens: 1400, temperature: 0.3 });
+  ], { maxTokens: 1400, temperature: 0.3, purpose: 'Story summaries' });
   const summary = text.trim() || session.summary;
   const upto = old[old.length - 1].id;
   await d.prepare('UPDATE st_sessions SET summary = ?2, summarized_upto = ?3 WHERE id = ?1').bind(session.id, summary, upto).run();

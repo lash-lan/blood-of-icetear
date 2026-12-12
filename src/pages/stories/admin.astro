@@ -49,6 +49,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
         <button data-tab="lore">Lore library</button>
         <button data-tab="settings">Storyteller settings</button>
         <button data-tab="import">Import</button>
+        <button data-tab="usage">Usage</button>
       </div>
 
       <section data-panel="chars">
@@ -99,6 +100,27 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           <h3>What is stored</h3>
           <p class="muted" id="stats">Counting…</p>
         </div>
+      </section>
+
+      <section data-panel="usage" hidden>
+        <div class="panelbox">
+          <h3>Your OpenRouter account</h3>
+          <div id="usageAccount" class="muted">Asking OpenRouter…</div>
+        </div>
+        <div class="panelbox">
+          <h3>Models in use now</h3>
+          <div id="usageModels" class="muted"></div>
+        </div>
+        <div class="panelbox">
+          <h3>Spending by model</h3>
+          <p class="muted" id="usageSince"></p>
+          <div id="usageByModel" style="margin-top:10px"></div>
+        </div>
+        <div class="panelbox">
+          <h3>Latest calls</h3>
+          <div id="usageRecent" style="margin-top:10px"></div>
+        </div>
+        <div class="actions"><button class="btn small" id="usageRefresh">Refresh</button></div>
       </section>
 
       <section data-panel="import" hidden>
@@ -173,6 +195,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       $$('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== name));
       if (name === 'lore') { loadDocs(); loadLore(true); }
       if (name === 'settings') loadSettings();
+      if (name === 'usage') loadUsage();
     }
 
     // =====================================================================
@@ -659,6 +682,62 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       const st = await call('admin/stats');
       $('#stats').textContent = `${st.characters} characters, ${st.lore} lore entries, ${st.docs} documents in ${st.chunks} pieces (${st.chunksDone} read), ${st.adventures} adventures played.`;
     }
+
+
+    // =====================================================================
+    // Usage
+    // =====================================================================
+    const MYR = 4.4; // ringgit to the US dollar, roughly
+    const usd = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? '?' : `US$${Number(v) < 0.01 && Number(v) > 0 ? Number(v).toFixed(4) : Number(v).toFixed(2)}`);
+    const both = (v) => (v === null || v === undefined ? '?' : `${usd(v)} <span class="muted">(RM${(Number(v) * MYR).toFixed(2)})</span>`);
+    const when = (ms) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const shortModel = (m) => esc(String(m).split('/').pop());
+
+    async function loadUsage() {
+      $('#usageAccount').textContent = 'Asking OpenRouter…';
+      let u;
+      try { u = await call('admin/usage'); } catch (e) { $('#usageAccount').textContent = e.message; return; }
+
+      const o = u.openrouter || {};
+      const c = o.credits;
+      const k = o.key;
+      $('#usageAccount').innerHTML = (c ? `
+          <p style="font-size:28px;font-family:var(--title);color:var(--silver);margin:6px 0 2px">${both(c.left)}</p>
+          <p class="muted">left to spend, of ${usd(c.bought)} bought. ${usd(c.used)} used in total, across everything on your account.</p>` : `<p class="muted">${esc(o.error || 'OpenRouter did not share the balance.')}</p>`) +
+        (k ? `<dl class="kv" style="margin-top:14px">
+          <dt>This site's key today</dt><dd>${both(k.today)}</dd>
+          <dt>This week</dt><dd>${both(k.week)}</dd>
+          <dt>This month</dt><dd>${both(k.month)}</dd>
+          <dt>Ever</dt><dd>${both(k.total)}</dd>
+          ${k.limit != null ? `<dt>Key limit left</dt><dd>${both(k.remaining)}</dd>` : ''}
+        </dl><p class="muted" style="font-size:12px;margin-top:8px">These come from OpenRouter, and include anything else on the site that uses the same key. OpenRouter's days and weeks start at midnight UTC, which is 8am in Malaysia. Ringgit at about RM${MYR} to the dollar.</p>` : '');
+
+      const s = u.models || {};
+      $('#usageModels').innerHTML = `<dl class="kv">
+          <dt>Storyteller</dt><dd class="mono">${esc(s.rpModel)}</dd>
+          <dt>Document reader</dt><dd class="mono">${esc(s.extractModel)}</dd>
+          <dt>Picture model</dt><dd class="mono">${esc(s.visionModel)}</dd>
+          <dt>Reply length</dt><dd>about ${esc(s.replyWords)} words</dd>
+        </dl><p class="muted" style="font-size:12px;margin-top:8px">Change these on the Storyteller settings tab.</p>`;
+
+      $('#usageSince').textContent = u.ledgerSince
+        ? `Every call the Stories app has made since ${when(u.ledgerSince)}, as reported by OpenRouter.`
+        : 'Nothing recorded yet. Every call the Stories app makes from now on is listed here.';
+      const row = (top, right, bottom) => `<div style="padding:10px 0;border-top:1px solid var(--edgeSoft)">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><div>${top}</div><div style="white-space:nowrap">${right}</div></div>
+          ${bottom ? `<div class="muted" style="font-size:13px;margin-top:3px">${bottom}</div>` : ''}</div>`;
+      $('#usageByModel').innerHTML = u.byModel.map((r) => row(
+        `<b class="mono">${shortModel(r.model)}</b><br><span class="muted" style="font-size:13px">${esc(r.purpose)}, ${r.calls} ${r.calls === 1 ? 'call' : 'calls'}</span>`,
+        both(r.total),
+        `Last 24 hours ${usd(r.day)} · 7 days ${usd(r.week)} · 30 days ${usd(r.month)}`,
+      )).join('');
+      $('#usageRecent').innerHTML = u.recent.length ? u.recent.map((r) => row(
+        `${esc(r.purpose)} <span class="muted" style="font-size:13px">· ${shortModel(r.model)}</span>`,
+        usd(r.cost),
+        `${when(r.at)} · read about ${Math.round(r.tokens_in * 0.75).toLocaleString()} words, wrote about ${Math.round(r.tokens_out * 0.75).toLocaleString()}`,
+      )).join('') : '<p class="muted">No calls yet.</p>';
+    }
+    $('#usageRefresh') && ($('#usageRefresh').onclick = loadUsage);
 
     // =====================================================================
     // Import
