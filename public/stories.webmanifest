@@ -1,0 +1,16 @@
+{
+  "name": "Blood of Icetear Stories",
+  "short_name": "Stories",
+  "description": "Role play inside the world of Blood of Icetear.",
+  "start_url": "/stories/",
+  "scope": "/stories/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
+  "icons": [
+    { "src": "/stories-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/stories-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/stories-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

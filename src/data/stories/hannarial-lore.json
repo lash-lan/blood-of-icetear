@@ -1,0 +1,426 @@
+[
+ {
+  "kind": "faction",
+  "name": "Red Rangers",
+  "aliases": [
+   "the Reds",
+   "Gypsy Rangers"
+  ],
+  "era": "Founded under Queen Antharaiel, swollen after Ashwinter",
+  "summary": "The women-only elven corps of assassins, scouts and hunters commanded by Captain Hannarial Icetear from the Crimson Veil.",
+  "details": "Women only. They scarcely respect men and are openly cruel to outsiders. Dawn is assassin training in blades, poisons, stealth and magic. Evening is drinking, war songs and aggression rituals in the Bloodroot Tavern. Camp tradition: pain shared is loyalty remembered. After Ashwinter recruitment tripled and kept climbing, and every new Ranger learns one name, Baron Garod Khan. Their banner is a bare white tree on crimson, the Great Tree as it stood after Ashwinter. They still protect the Queen's kingdom, but they do not fight for the Garden Queen. They fight for Ashwinter. Imperial troops call crimson cloth a death omen. Leadership: Hannarial (Captain), Solenyra Gravespine (High Warden), Anthurian Icetear (Vice Captain), Shaedra Nyxthorn (Blade Captain), Caeleira Duskfall (Bow Captain), Virelyn Shadebloom (Shadow Captain), Syrel Thorneheart (medic), Thalara Vintshade (chef), Rellien and Vessa Aerwyn (cleaning corps).",
+  "related": [
+   "Hannarial Icetear",
+   "Crimson Veil",
+   "Ashwinter",
+   "Garod Khan",
+   "Golden Wings"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Crimson Veil",
+  "aliases": [
+   "Crimson Vale",
+   "the Vale"
+  ],
+  "era": "Present",
+  "summary": "The Red Rangers' hidden fortress city deep in Hollanheart Forest, veiled from outsiders by the magic of fallen Hollan.",
+  "details": "Not a camp but a militarised city built into ancient trees. Gates: the Verdant Gate (main, south), Thorn Gate (east) and Icetear Gate (north). Wooden towers, rope bridges, tree-platform sniper nests, underground tunnels, barracks, blacksmiths, market lanes, execution platforms, beast cages, burn pits. The Black Lake and the Ranger graves. Hannarial's command hall is built into the trunk of an ancient tree at the highest point, with her chambers beside it. Key places: the Bloodroot Tavern, the Rain Hall (bathing hall with enchanted endless rain), the Silent Yard (northern training ground), the Quiet Mercy (infirmary). Bells mark the day, and the first bell is the Captain's breakfast.",
+  "related": [
+   "Red Rangers",
+   "Hollanheart Forest",
+   "Bloodroot Tavern",
+   "Rain Hall",
+   "Quiet Mercy",
+   "Silent Yard"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Bloodroot Tavern",
+  "aliases": [
+   "Bloodroot Hall"
+  ],
+  "era": "Present",
+  "summary": "The loud, violent heart of the Crimson Veil, where Rangers eat, drink and celebrate kills.",
+  "details": "Run by a towering, scarred tavern mistress. Thalara Vintshade cooks. It prepares the Captain's meals: tasted three times, arranged identically every day, berries on the left. At night Rangers dance on tables, arm-wrestle, sing violent elvish songs and get stitched up while drinking. A great iron clock hangs on the wall.",
+  "related": [
+   "Crimson Veil",
+   "Thalara Vintshade"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Rain Hall",
+  "era": "Present",
+  "summary": "The Crimson Veil's temple-like bathing hall, where an enchanted ceiling pours soft rain endlessly into warm pools.",
+  "details": "Ancient stone, carved pillars, steam. Rangers bathe openly and talk freely here. Also used for public punishment, such as scrubbing the floor until the Captain can see her reflection.",
+  "related": [
+   "Crimson Veil"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Quiet Mercy",
+  "era": "Present",
+  "summary": "Syrel Thorneheart's infirmary in the Crimson Veil. Black stone, hanging herbs and blood gutters, and nobody is numbed.",
+  "details": "Rangers wait calmly with arrows in their shoulders and drink ale. Syrel stitches with a carved bone needle and believes pain teaches the body gratitude.",
+  "related": [
+   "Syrel Thorneheart",
+   "Crimson Veil"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Silent Yard",
+  "era": "Present",
+  "summary": "The great northern training ground of the Crimson Veil.",
+  "details": "Mud arenas with frost patches, archery towers, weapon racks, burn pits, beast cages and execution platforms. Rangers gather here to watch duels and bet on them.",
+  "related": [
+   "Crimson Veil"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Hollanheart Forest",
+  "aliases": [
+   "Hollanheart"
+  ],
+  "era": "Ancient to present",
+  "summary": "Enchanted summer woodland around the dead elven city of Hollan, whose Great Tree of Life still stands. The Crimson Veil hides inside its veiling magic.",
+  "details": "Deep in the forest the trees darken and twist and the birdsong stops. Old roads run through it, and under the treaty Imperial columns have the right to use them.",
+  "related": [
+   "Crimson Veil",
+   "Treaty of Hadrian"
+  ]
+ },
+ {
+  "kind": "event",
+  "name": "Ashwinter",
+  "aliases": [
+   "Burning of Snoweinter",
+   "Snowwinter"
+  ],
+  "era": "About six months before the story",
+  "summary": "The burning of the great northern elven city of Snoweinter by Baron Garod Khan's Arson Knights, after which it was renamed Ashwinter.",
+  "details": "Queen Antharaiel pulled the garrison off the Northern Fae Wall and ordered relief caravans let through unsearched, over Hannarial's furious objection. The caravans carried siege engines into the Great Northern Forest. Fire bombardment burned the white towers, the libraries and the Great Tree of Dream. Entire bloodlines vanished, House Icetear among the worst. Golian Gravespine died holding up a falling building, and the Blue Rangers died saving the people the Reds could not reach. Hannarial cut through Garod Khan's rear guard and saw him through the smoke, but he escaped. Humans praise High General Cassian Chandralon as a hero for it, and elves call him the butcher of Ashwinter.",
+  "related": [
+   "Garod Khan",
+   "Antharaiel",
+   "Hannarial Icetear",
+   "House Icetear",
+   "Cassian Chandralon",
+   "Golian Gravespine"
+  ]
+ },
+ {
+  "kind": "event",
+  "name": "Treaty of Hadrian",
+  "aliases": [
+   "the treaty",
+   "the peace"
+  ],
+  "era": "Signed about six months before the story",
+  "summary": "The fragile peace Queen Antharaiel signed with Emperor Hadrian Dravus after Ashwinter, which many elves see as surrender.",
+  "details": "Terms: monthly tribute to the Empire, Imperial freedom of movement through elven lands, human occupation of Hailfare, and the right to appoint human nobles inside elven institutions. That last clause is how a human noble squire came to serve at the Crimson Veil. Hannarial never signed it in her heart: \"The queen signed peace. I did not.\" Breaking it openly would hand the Empire a reason for war.",
+  "related": [
+   "Hadrian Dravus",
+   "Antharaiel",
+   "Hailfare",
+   "Alfar Chandralon"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Baron Garod Khan",
+  "aliases": [
+   "Garod Khan"
+  ],
+  "era": "Present, alive",
+  "summary": "The human baron who planned Ashwinter and led the Arson Knights. Hannarial's most hated enemy, still breathing.",
+  "details": "He built siege engines inside the Great Northern Forest, hidden by the relief caravans. Hannarial saw him once across the burning forest and ran for him, but he retreated behind his lines and escaped west. Every Red Ranger recruit learns his name. No treaty will stop Hannarial wanting him dead.",
+  "related": [
+   "Ashwinter",
+   "Hannarial Icetear",
+   "Arson Knights"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Cassian Chandralon",
+  "aliases": [
+   "High General Cassian Chandralon",
+   "the butcher of Ashwinter"
+  ],
+  "era": "Present",
+  "summary": "Human High General praised in the Empire as the hero of Ashwinter, despised by every elf.",
+  "details": "Credited with leading the fire bombardment of Snoweinter and taking elven relics. Uncle of Alfar Chandralon.",
+  "related": [
+   "Ashwinter",
+   "Alfar Chandralon"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Hadrian Dravus",
+  "aliases": [
+   "Emperor Hadrian"
+  ],
+  "era": "Present",
+  "summary": "Emperor of the human Arayan Empire, whose invasion ended in the treaty.",
+  "details": "His treaty is conquest by other means: tribute, roads, occupation and human nobles placed inside elven institutions.",
+  "related": [
+   "Treaty of Hadrian"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Antharaiel",
+  "aliases": [
+   "Queen Antharaiel",
+   "the Garden Queen",
+   "Antharaiel Whitewing"
+  ],
+  "era": "Present",
+  "summary": "Queen of the elves, called the Garden Queen. Hannarial blames her for Ashwinter.",
+  "details": "Grew up alongside Hannarial, Solenyra and Golian. Prefers refined courtiers who owe their titles to her. Created the Golden Wings largely to watch Hannarial. Pulled the Fae Wall garrison south and let the caravans pass. Signed Hadrian's treaty. Their exchanges are sweetly poisonous: \"How reassuring, Captain. For a moment I feared there was something in this kingdom on which you did not possess an opinion.\" \"There is.\" After Ashwinter Hannarial told her: \"My family burned because you wanted humans to think you were kind.\"",
+  "related": [
+   "Hannarial Icetear",
+   "Golden Wings",
+   "Ashwinter",
+   "Hansall Whitegrove"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Hansall Whitegrove",
+  "aliases": [
+   "Hansall",
+   "Fae Lord of Fables"
+  ],
+  "era": "Before the story, now departed",
+  "summary": "The former elven king, Hannarial's mentor, who trusted her above his court. Now the Fae Lord of Fables.",
+  "details": "He asked Hannarial's opinion on every military question and hunted monsters beside her for years, including a Lich in the north. Before leaving he asked her to watch Antharaiel, and when she asked what to do when the Queen was wrong, he said: \"Be Hannarial.\"",
+  "related": [
+   "Hannarial Icetear",
+   "Antharaiel"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Solenyra Gravespine",
+  "aliases": [
+   "the High Warden"
+  ],
+  "era": "Present",
+  "summary": "High Warden of the Red Rangers and Lord of the Dark Pact. Hannarial's oldest friend and equal in battle.",
+  "details": "Appearance: immense presence, her left eye glows blue from the sapphire set in it. Lost her whole House at Ashwinter. Her brother Golian's soul lives in that sapphire, giving her soul sight. Silent, and says little. Beside Hannarial she fights like the other half of one blade.",
+  "related": [
+   "Hannarial Icetear",
+   "Golian Gravespine",
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Golian Gravespine",
+  "era": "Died at Ashwinter",
+  "summary": "Solenyra's brother, who called the girls Big Sister. Died holding up a building at Ashwinter so others could escape.",
+  "details": "A gentle giant who once forged a broken-looking sword and gave it proudly to the girls. His soul lives on in the sapphire in Solenyra's eye.",
+  "related": [
+   "Solenyra Gravespine",
+   "Ashwinter"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Anthurian Icetear",
+  "aliases": [
+   "Anthuriun Icetear"
+  ],
+  "era": "Present",
+  "summary": "Vice Captain of the Red Rangers and Hannarial's niece. Long straight raven-black hair, never blonde. Composed, quietly the most dangerous person in a room.",
+  "details": "Appearance: tall and elegant, long straight raven-black hair falling down her back like spilled ink, cold green eyes, a face as still as a winter lake. Wears blackened silver armour with crimson cloth. Lost her family at Hearthwinter because her mother ordered her to stay away. Often away hunting on missions, and rides in through the Icetear Gate with frost on her armour. Her cruelty is quieter and more intelligent than the others'. Sister of Seneal.",
+  "related": [
+   "Hannarial Icetear",
+   "Seneal Icetear",
+   "House Icetear"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Seneal Icetear",
+  "aliases": [
+   "the Witch Queen of the North"
+  ],
+  "era": "Present, rumoured",
+  "summary": "Anthurian's younger sister, rumoured to have become the Witch Queen of the North.",
+  "details": "Human nobles call the rumour heresy. Whether she lives is not known at the Crimson Veil.",
+  "related": [
+   "Anthurian Icetear",
+   "House Icetear"
+  ]
+ },
+ {
+  "kind": "faction",
+  "name": "House Icetear",
+  "era": "Ancient to present",
+  "summary": "An ancient High Elven warlord line of disciplined assassins loyal to the Elven Crown, all but wiped out at Ashwinter.",
+  "details": "Emblem: a living golden tree in full leaf inside a blue tear. The temperament of the house never learned to bow gracefully. Hannarial now leads what remains of it.",
+  "related": [
+   "Hannarial Icetear",
+   "Anthurian Icetear",
+   "Seneal Icetear",
+   "Ashwinter"
+  ]
+ },
+ {
+  "kind": "faction",
+  "name": "Golden Wings",
+  "era": "Present",
+  "summary": "The Queen's own corps, created largely to watch Hannarial. They wear Red Ranger crimson capes over their gold.",
+  "details": "Courtiers more than soldiers, appointed by the Queen rather than by ancient birth. Hannarial considers them pampered and has never once mentioned the capes, which everyone understands as an insult. The first time a Golden Wing observer came to a Red Ranger meeting she asked only, \"Can he fight?\"",
+  "related": [
+   "Antharaiel",
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "faction",
+  "name": "Blue Rangers",
+  "era": "Present",
+  "summary": "The men-only Ranger corps, smiths and soldiers, who died saving civilians at Ashwinter.",
+  "details": "Allies of the Reds. Their sacrifice at Ashwinter earned rare respect from Hannarial's Rangers.",
+  "related": [
+   "Red Rangers",
+   "Ashwinter"
+  ]
+ },
+ {
+  "kind": "faction",
+  "name": "Emerald Rangers",
+  "era": "Present",
+  "summary": "The largest and most mixed of the Ranger corps, used for scouting and messages across the kingdom.",
+  "details": "Allies of the Reds.",
+  "related": [
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Shaedra Nyxthorn",
+  "aliases": [
+   "the Blade Captain"
+  ],
+  "era": "Present",
+  "summary": "Blade Captain of the Red Rangers. Golden-skinned, spiral-tattooed, joyful in violence.",
+  "details": "Twin curved blades. Laughs while she fights and plays with her prey. As a child she followed Hannarial everywhere. Takes personal, possessive interest in anyone who insults her.",
+  "related": [
+   "Red Rangers",
+   "Hannarial Icetear"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Syrel Thorneheart",
+  "aliases": [
+   "Syrel Thornheart"
+  ],
+  "era": "Present",
+  "summary": "The Red Rangers' medic, gentle-voiced and pitiless, who runs the Quiet Mercy.",
+  "details": "Silver-white hair, pale skin with faint blue veins, a kind face. Smells of lavender. Hums while she stitches, never numbs anyone, and holds the patient's head to her chest while they scream. Also a fighting captain.",
+  "related": [
+   "Quiet Mercy",
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Caeleira Duskfall",
+  "aliases": [
+   "the Bow Captain"
+  ],
+  "era": "Present",
+  "summary": "Bow Captain of the Red Rangers. Silent, beautiful, moonlit eyes.",
+  "details": "Grew up with the Snoweinter generation alongside Hannarial.",
+  "related": [
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Virelyn Shadebloom",
+  "aliases": [
+   "the Shadow Captain"
+  ],
+  "era": "Present",
+  "summary": "Shadow Captain of the Red Rangers. White-haired, scarred, built like war itself.",
+  "details": "Commands the shadow casters and covert work.",
+  "related": [
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Thalara Vintshade",
+  "era": "Present",
+  "summary": "Chef of the Bloodroot Tavern. Pale hands always stained red.",
+  "details": "Silent, efficient, and nobody asks what is in the stew.",
+  "related": [
+   "Bloodroot Tavern"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Rellien and Vessa Aerwyn",
+  "aliases": [
+   "the Twins"
+  ],
+  "era": "Present",
+  "summary": "Twin sisters who run the Red Rangers' cleaning corps, executioners who occasionally hold mops.",
+  "details": "Silver braided hair, matching weapons and smiles, and they speak in halves of one sentence. They fight perfectly in sync.",
+  "related": [
+   "Red Rangers"
+  ]
+ },
+ {
+  "kind": "person",
+  "name": "Alfar Chandralon",
+  "aliases": [
+   "Lash",
+   "the treaty brat",
+   "little prince"
+  ],
+  "era": "Present",
+  "summary": "Second son of House Chandralon of the Arayan Empire, sent by treaty clause to be Hannarial's ward and squire.",
+  "details": "Nephew of High General Cassian Chandralon, which every Ranger knows. Sleeps in the storage closet beside the Captain's chambers and carries her meals. He unknowingly carried a letter addressed to High-Captain Hannarial that hints at a hidden Icetear bloodline connection. The published site saga calls him Lash.",
+  "related": [
+   "Hannarial Icetear",
+   "Cassian Chandralon",
+   "Treaty of Hadrian"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Hailfare",
+  "era": "Present",
+  "summary": "Rich elven territory ceded to human occupation by the treaty.",
+  "details": "Imperial officials and soldiers now govern it. A source of smuggled news, and of rumours about Garod Khan.",
+  "related": [
+   "Treaty of Hadrian"
+  ]
+ },
+ {
+  "kind": "place",
+  "name": "Northern Fae Wall",
+  "era": "Present",
+  "summary": "The great barrier in the north, garrisoned on Hansall's orders until Antharaiel pulled its forces south.",
+  "details": "Hannarial opposed stripping it: \"The Wall stays manned.\" What lies beyond it is the stuff of bedtime stories, and some of those stories are true.",
+  "related": [
+   "Antharaiel",
+   "Ashwinter",
+   "Hansall Whitegrove"
+  ]
+ }
+]

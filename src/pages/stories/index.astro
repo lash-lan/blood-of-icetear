@@ -1,0 +1,430 @@
+---
+// Blood of Icetear Stories: pick a character from the saga, make your own
+// person in their world, and play it out with the storyteller.
+// Installable on a phone. Behind its own password. Never cached.
+import { unlocked } from '../../lib/stories/auth.js';
+import '../../lib/stories/stories.css';
+
+export const prerender = false;
+
+const open = await unlocked(Astro.cookies);
+Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
+---
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Stories</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/stories.webmanifest" />
+  <meta name="theme-color" content="#07080b" />
+  <link rel="apple-touch-icon" href="/stories-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Stories" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  {!open && (
+    <div class="door">
+      <form id="door">
+        <img src="/cine/logo-900.webp" alt="Blood of Icetear" />
+        <h1 class="wordmark">Stories</h1>
+        <input id="pw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Password" required />
+        <button class="btn blood" type="submit">Enter</button>
+        <p class="err" id="doorErr"></p>
+      </form>
+    </div>
+  )}
+
+  {open && <div id="app"></div>}
+
+  <script>
+    const API = '/api/stories/';
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const img = (id) => (id ? `${API}image/${id}` : '');
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/stories/sw.js', { scope: '/stories/' }).catch(() => {});
+
+    async function call(path, opts = {}) {
+      const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'), headers: {} };
+      if (opts.body !== undefined) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+      const r = await fetch(API + path, init);
+      let data = {};
+      try { data = await r.json(); } catch { /* empty */ }
+      if (r.status === 401 && path !== 'login') { location.reload(); throw new Error('Locked.'); }
+      if (!r.ok) throw new Error(data.error || `That did not work (${r.status}).`);
+      return data;
+    }
+
+    // ---- the door ----
+    const door = $('#door');
+    if (door) {
+      door.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = $('button', door);
+        btn.disabled = true;
+        $('#doorErr').textContent = '';
+        try {
+          await call('login', { body: { password: $('#pw').value } });
+          location.reload();
+        } catch (e) {
+          $('#doorErr').textContent = e.message;
+          btn.disabled = false;
+        }
+      });
+    }
+
+    // Each phone keeps its own random code, and sees only its own adventures.
+    function ownerCode() {
+      let c = localStorage.getItem('boi_owner');
+      if (!c || !/^[a-z0-9-]{8,64}$/.test(c)) {
+        c = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).toLowerCase();
+        localStorage.setItem('boi_owner', c);
+      }
+      return c;
+    }
+    const OWNER = ownerCode();
+    const app = $('#app');
+    let characters = null;
+    const draft = { background: 0, custom: '' };
+
+
+    async function getCharacters() {
+      if (!characters) characters = (await call('characters')).characters;
+      return characters;
+    }
+
+    async function route() {
+      const [view, id] = location.hash.replace(/^#\/?/, '').split('/');
+      document.body.style.overflow = '';
+      try {
+        if (view === 'char') return await showCharacter(Number(id));
+        if (view === 'create') return await showCreate(Number(id));
+        if (view === 'play') return await showRoom(Number(id));
+        return await showHome();
+      } catch (e) {
+        app.innerHTML = `<div class="shell"><p class="err">${esc(e.message)}</p><p><a href="#">Back to the start</a></p></div>`;
+      }
+    }
+
+    const topBar = (left = '') => `
+      <div class="top">
+        <div style="display:flex;align-items:center;gap:10px">${left}<a href="#" class="wordmark" style="text-decoration:none;color:inherit">Blood of <b>Icetear</b> <i>Stories</i></a></div>
+        <div style="display:flex;gap:8px"><a class="btn small ghost" href="/stories/admin">Admin</a></div>
+      </div>`;
+
+    // =====================================================================
+    // Home
+    // =====================================================================
+    async function showHome() {
+      app.innerHTML = `<div class="shell">${topBar()}<p class="muted">Opening the gates…</p></div>`;
+      const [chars, { adventures }] = await Promise.all([getCharacters(), call(`adventures?owner=${OWNER}`)]);
+      app.innerHTML = `<div class="shell">${topBar()}
+        ${adventures.length ? `<h2 class="section">Continue</h2>
+          ${adventures.map((a) => `<a class="row" href="#play/${a.id}" style="text-decoration:none;color:inherit">
+            <span class="thumb" style="background-image:url('${img(a.portrait_id)}')"></span>
+            <span class="grow"><b>${esc(a.title)}</b><small>${a.lines} lines · ${new Date(a.updated).toLocaleDateString()}</small></span>
+            <span class="muted">›</span></a>`).join('')}` : ''}
+        <h2 class="section">Choose a character</h2>
+        ${chars.length ? `<div class="grid">${chars.map((c) => `
+          <a class="card" href="#char/${c.id}" style="text-decoration:none;color:inherit">
+            ${c.portraitId ? `<div class="art" style="background-image:url('${img(c.portraitId)}')"></div>` : `<div class="art empty">${esc(c.name[0])}</div>`}
+            <div class="cap"><b>${esc(c.name)}</b><span>${esc(c.title)}</span></div>
+          </a>`).join('')}</div>`
+          : '<p class="muted">No characters yet. Add one in Admin.</p>'}
+      </div>`;
+    }
+
+    // =====================================================================
+    // A character and where the story begins
+    // =====================================================================
+    async function showCharacter(id) {
+      const c = (await getCharacters()).find((x) => x.id === id);
+      if (!c) throw new Error('That character is not here.');
+      if (draft.charId !== id) Object.assign(draft, { charId: id, background: c.backgrounds.length ? 0 : -1, custom: '' });
+      const choice = (b, i) => `<button class="choice ${draft.background === i ? 'on' : ''}" data-bg="${i}">
+          <b>${esc(b.name)}</b>${b.era ? `<span class="era">${esc(b.era)}</span>` : ''}<p>${esc(b.description)}</p></button>`;
+      app.innerHTML = `<div class="shell">${topBar('<a href="#" class="icon" style="text-decoration:none;color:inherit" aria-label="Back">‹</a>')}
+        <div class="hero" style="background-image:url('${img(c.portraitId)}')">
+          <div class="who"><h1>${esc(c.name)}</h1><p>${esc(c.title)}</p>${c.tagline ? `<p style="font-family:var(--serif);font-style:italic;font-size:19px;margin-top:6px">${esc(c.tagline)}</p>` : ''}</div>
+        </div>
+        ${c.era ? `<p class="muted" style="margin-top:12px">${esc(c.era)}</p>` : ''}
+        <h2 class="section">Where your story begins</h2>
+        ${c.backgrounds.map(choice).join('')}
+        <button class="choice ${draft.background === -1 ? 'on' : ''}" data-bg="-1"><b>Write your own beginning</b><p>Describe the moment you want to start in.</p></button>
+        <textarea id="custom" rows="3" placeholder="For example: I am a prisoner brought before the Captain at midnight…" ${draft.background === -1 ? '' : 'hidden'}>${esc(draft.custom)}</textarea>
+        <div class="actions"><a class="btn blood" href="#create/${c.id}" id="next">Next: create your character</a></div>
+      </div>`;
+      $$('[data-bg]').forEach((b) => (b.onclick = () => {
+        draft.background = Number(b.dataset.bg);
+        draft.custom = $('#custom').value;
+        showCharacter(id);
+      }));
+      $('#custom').oninput = (e) => (draft.custom = e.target.value);
+      $('#next').onclick = (e) => {
+        if (draft.background === -1 && !draft.custom.trim()) { e.preventDefault(); $('#custom').focus(); }
+      };
+    }
+
+    // =====================================================================
+    // Create your character
+    // =====================================================================
+    const RACES = ['High Elf', 'Wood Elf', 'Dark Elf', 'Half-elf', 'Human', 'Dwarf', 'Orc', 'Half-orc', 'Fae'];
+
+    async function showCreate(id) {
+      const c = (await getCharacters()).find((x) => x.id === id);
+      if (!c) throw new Error('That character is not here.');
+      if (draft.charId !== id) Object.assign(draft, { charId: id, background: c.backgrounds.length ? 0 : -1, custom: '' });
+      const sheet = draft.sheet || (draft.sheet = {});
+      const bgName = draft.background >= 0 ? c.backgrounds[draft.background]?.name : 'Your own beginning';
+      const field = (k, label, ph = '', full = false, area = false) => `<div class="${full ? 'full' : ''}"><label>${label}</label>${
+        area ? `<textarea data-k="${k}" rows="3" placeholder="${esc(ph)}">${esc(sheet[k])}</textarea>` : `<input data-k="${k}" placeholder="${esc(ph)}" value="${esc(sheet[k])}" ${k === 'race' ? 'list="races"' : ''} />`}</div>`;
+      app.innerHTML = `<div class="shell">${topBar(`<a href="#char/${id}" class="icon" style="text-decoration:none;color:inherit" aria-label="Back">‹</a>`)}
+        <p class="muted">${esc(c.name)} · ${esc(bgName)}</p>
+        <h2 class="section">Who are you?</h2>
+        <datalist id="races">${RACES.map((r) => `<option value="${r}">`).join('')}</datalist>
+        <div class="form2">
+          ${field('name', 'Name', 'Your character’s name')}
+          ${field('race', 'Race', 'Elf, human…')}
+          ${field('gender', 'Gender')}
+          ${field('age', 'Age')}
+          ${field('hair', 'Hair colour')}
+          ${field('eyes', 'Eye colour')}
+          ${field('physique', 'Physique', 'Height, build, scars, how you carry yourself', true, true)}
+          ${field('skills', 'Skills', 'What you are good at. Blades, bows, magic, lying, cooking…', true, true)}
+        </div>
+        <label>Your role</label>
+        <div class="chips">${c.roles.map((r, i) => `<button class="chip ${sheet.role === r.name ? 'on' : ''}" data-role="${i}">${esc(r.name)}</button>`).join('')}
+          <button class="chip ${sheet.role && !c.roles.some((r) => r.name === sheet.role) ? 'on' : ''}" data-role="-1">Something else</button></div>
+        <p class="muted" id="roleDesc" style="margin-top:8px;font-size:14px">${esc(sheet.roleDescription || '')}</p>
+        <input id="customRole" placeholder="Your role" value="${esc(sheet.role && !c.roles.some((r) => r.name === sheet.role) ? sheet.role : '')}" ${sheet.role && !c.roles.some((r) => r.name === sheet.role) ? '' : 'hidden'} style="margin-top:8px" />
+        <label>Anything else the storyteller should know</label>
+        <textarea data-k="extra" rows="3" placeholder="Secrets, history, what you want from this story…">${esc(sheet.extra)}</textarea>
+        <p class="err" id="createErr"></p>
+        <div class="actions"><button class="btn blood" id="begin">Enter the world</button></div>
+      </div>`;
+      $$('[data-k]').forEach((i) => (i.oninput = () => (sheet[i.dataset.k] = i.value)));
+      $$('[data-role]').forEach((b) => (b.onclick = () => {
+        const i = Number(b.dataset.role);
+        if (i >= 0) { sheet.role = c.roles[i].name; sheet.roleDescription = c.roles[i].description; }
+        else { sheet.role = $('#customRole').value || ''; sheet.roleDescription = ''; }
+        $$('[data-role]').forEach((x) => x.classList.toggle('on', x === b));
+        $('#roleDesc').textContent = sheet.roleDescription || '';
+        $('#customRole').hidden = i >= 0;
+        if (i < 0) $('#customRole').focus();
+      }));
+      $('#customRole').oninput = (e) => { sheet.role = e.target.value; sheet.roleDescription = ''; };
+      $('#begin').onclick = async () => {
+        if (!sheet.name?.trim()) { $('#createErr').textContent = 'Your character needs a name.'; return; }
+        $('#begin').disabled = true;
+        try {
+          const { sessionId } = await call('adventure', { body: {
+            owner: OWNER, characterId: id, sheet,
+            background: draft.background >= 0 ? draft.background : null,
+            customBackground: draft.background === -1 ? draft.custom : '',
+          } });
+          draft.sheet = null;
+          location.hash = `play/${sessionId}`;
+        } catch (e) {
+          $('#createErr').textContent = e.message;
+          $('#begin').disabled = false;
+        }
+      };
+    }
+
+    // =====================================================================
+    // The room
+    // =====================================================================
+    let room = null;
+
+    // Story text: paragraphs, speech in quotes highlighted, *asides* in italics.
+    function storyHTML(text) {
+      return String(text).trim().split(/\n{2,}|\n/).filter((p) => p.trim() && !/^\s*[([].*[)\]]\s*$/.test(p)).map((p) => {
+        let h = esc(p.trim());
+        h = h.replace(/&quot;(.+?)&quot;/g, '<q>“$1”</q>').replace(/“(.+?)”/g, (m, s) => (m.startsWith('<') ? m : `<q>“${s}”</q>`));
+        h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+        return `<p>${h}</p>`;
+      }).join('');
+    }
+
+    async function showRoom(id) {
+      const data = await call(`adventure/${id}?owner=${OWNER}`);
+      room = { id, ...data, busy: false };
+      document.body.style.overflow = 'hidden';
+      const c = data.character || {};
+      app.innerHTML = `
+        <div class="room">
+          <div class="bg" style="background-image:url('${img(c.portraitId)}')"></div>
+          <header>
+            <a href="#" class="icon" style="text-decoration:none;color:inherit" aria-label="Leave">‹</a>
+            <div class="t"><b>${esc(c.name || 'Story')}</b><small>${esc(data.sheet.name)}${data.background?.name ? ` · ${esc(data.background.name)}` : ''}</small></div>
+            <button class="icon" id="menuBtn" aria-label="Menu">⋯</button>
+          </header>
+          <div class="log" id="log"><div class="inner" id="inner"></div></div>
+          <div class="compose">
+            <p class="hint" id="hint">Write what you do or say. Put speech in quotes.</p>
+            <div class="box">
+              <textarea id="say" rows="1" placeholder="What do you do?" enterkeyhint="send"></textarea>
+              <button class="btn blood" id="send" aria-label="Send">➤</button>
+            </div>
+          </div>
+        </div>`;
+      renderLog();
+      const say = $('#say');
+      say.oninput = () => { say.style.height = 'auto'; say.style.height = `${Math.min(say.scrollHeight, window.innerHeight * 0.4)}px`; };
+      say.onkeydown = (e) => {
+        const touch = matchMedia('(pointer: coarse)').matches;
+        if (e.key === 'Enter' && !e.shiftKey && (!touch || e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+      };
+      $('#send').onclick = send;
+      $('#menuBtn').onclick = openMenu;
+      if (!data.messages.length) stream({ begin: true });
+    }
+
+    function renderLog() {
+      const inner = $('#inner');
+      const msgs = room.messages;
+      inner.innerHTML = (room.adventure.summary ? `<div class="msg story" style="opacity:.6;font-size:16px"><p><em>Earlier in the story:</em> ${esc(room.adventure.summary.slice(0, 600))}${room.adventure.summary.length > 600 ? "…" : ""}</p></div>` : '') +
+        msgs.map((m, i) => m.role === 'user'
+          ? `<div class="msg you">${esc(m.content)}</div>`
+          : `<div class="msg story">${storyHTML(m.content)}${i === msgs.length - 1 ? '<div class="tools"><button data-retry>Try a different reply</button></div>' : ''}</div>`).join('');
+      $('[data-retry]', inner) && ($('[data-retry]', inner).onclick = () => stream({ regenerate: true }));
+      $('#hint').hidden = msgs.length > 4;
+      scrollDown(true);
+    }
+
+    function scrollDown(force) {
+      const log = $('#log');
+      if (!log) return;
+      if (force || log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight;
+    }
+
+    async function send() {
+      const say = $('#say');
+      const text = say.value.trim();
+      if (!text || room.busy) return;
+      say.value = '';
+      say.style.height = '';
+      room.messages.push({ role: 'user', content: text });
+      stream({ text });
+    }
+
+    async function stream({ text = '', begin = false, regenerate = false }) {
+      if (room.busy) return;
+      room.busy = true;
+      $('#send').disabled = true;
+      if (regenerate && room.messages.at(-1)?.role === 'assistant') room.messages.pop();
+      renderLog();
+      const inner = $('#inner');
+      const el = document.createElement('div');
+      el.className = 'msg story cursor';
+      inner.appendChild(el);
+      scrollDown(true);
+      let full = '';
+      try {
+        const r = await fetch(`${API}chat`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ sessionId: room.id, owner: OWNER, text, begin, regenerate }),
+        });
+        if (r.status === 401) { location.reload(); return; }
+        if (!r.ok) {
+          let msg = `The storyteller could not answer (${r.status}).`;
+          try { msg = (await r.json()).error || msg; } catch { /* empty */ }
+          throw new Error(msg);
+        }
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          full += dec.decode(value, { stream: true });
+          el.innerHTML = storyHTML(full);
+          scrollDown(false);
+        }
+        room.messages.push({ role: 'assistant', content: full.trim() });
+      } catch (e) {
+        if (text) {
+          // Put their words back, so nothing typed is lost.
+          room.messages.pop();
+          $('#say').value = text;
+        }
+        el.remove();
+        room.busy = false;
+        $('#send').disabled = false;
+        renderLog();
+        const err = document.createElement('p');
+        err.className = 'err';
+        err.textContent = e.message;
+        $('#inner').appendChild(err);
+        scrollDown(true);
+        // The server may have kept the line; reload to be exact.
+        if (text) { const fresh = await call(`adventure/${room.id}?owner=${OWNER}`).catch(() => null); if (fresh) { room.messages = fresh.messages; renderLog(); $('#inner').appendChild(err); } }
+        return;
+      }
+      room.busy = false;
+      $('#send').disabled = false;
+      renderLog();
+    }
+
+    function openMenu() {
+      const s = room.sheet;
+      const sheetRows = [['Name', s.name], ['Race', s.race], ['Gender', s.gender], ['Age', s.age], ['Hair', s.hair], ['Eyes', s.eyes],
+        ['Physique', s.physique], ['Skills', s.skills], ['Role', s.role], ['Also', s.extra]].filter(([, v]) => v);
+      const el = document.createElement('div');
+      el.className = 'sheet';
+      el.innerHTML = `<div class="panel">
+        <div class="menu">
+          <button data-m="sheet">Your character</button>
+          <button data-m="undo">Undo the last turn</button>
+          <button data-m="retry">Try a different last reply</button>
+          <button data-m="home">Leave to the start</button>
+          <button data-m="delete" class="danger">Delete this adventure</button>
+          <button data-m="close">Close</button>
+        </div>
+        <div data-sheet hidden>
+          <h3>${esc(s.name)}</h3>
+          <dl class="kv">${sheetRows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+          ${room.background?.name ? `<p class="muted" style="margin-top:12px"><b>${esc(room.background.name)}</b>. ${esc(room.background.description || '')}</p>` : ''}
+          <div class="actions"><button class="btn" data-m="close">Close</button></div>
+        </div>
+      </div>`;
+      document.body.appendChild(el);
+      const close = () => el.remove();
+      el.onclick = async (e) => {
+        if (e.target === el) return close();
+        const m = e.target.closest('[data-m]')?.dataset.m;
+        if (!m) return;
+        if (m === 'close') return close();
+        if (m === 'sheet') { $('.menu', el).hidden = true; $('[data-sheet]', el).hidden = false; return; }
+        close();
+        if (room.busy) return;
+        if (m === 'home') location.hash = '';
+        if (m === 'retry') stream({ regenerate: true });
+        if (m === 'undo') {
+          await call('undo', { body: { sessionId: room.id, owner: OWNER } });
+          room.messages = (await call(`adventure/${room.id}?owner=${OWNER}`)).messages;
+          renderLog();
+        }
+        if (m === 'delete') {
+          if (!confirm('Delete this adventure for good?')) return;
+          await call(`adventure/${room.id}?owner=${OWNER}`, { method: 'DELETE' });
+          location.hash = '';
+        }
+      };
+    }
+
+    // Start only once everything above exists.
+    if (app) {
+      window.addEventListener('hashchange', route);
+      route();
+    }
+  </script>
+</body>
+</html>
