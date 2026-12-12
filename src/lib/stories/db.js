@@ -157,8 +157,8 @@ export const DEFAULT_SETTINGS = {
   extractModel: 'google/gemini-3.8-flash',
   visionModel: 'google/gemini-3.8-flash',
   temperature: 0.85,
-  replyTokens: 240,
-  replyWords: 90,
+  replyTokens: 150,
+  replyWords: 70,
   loreEntries: 10,
   loreExcerpts: 3,
 };
