@@ -26,7 +26,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
   <meta name="apple-mobile-web-app-title" content="Stories" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
   {!open && (
@@ -254,6 +254,14 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       }).join('');
     }
 
+    // Matches the server: a reply cut off by the length limit ends at its last
+    // complete sentence.
+    function wholeSentences(text) {
+      if (/[.!?\u2026]["\u201d\u2019')*]*$/.test(text)) return text;
+      const m = text.match(/^[\s\S]*[.!?\u2026]["\u201d\u2019')*]*(?=\s)/);
+      return m && m[0].length > text.length * 0.5 ? m[0].trim() : text;
+    }
+
     async function showRoom(id) {
       const data = await call(`adventure/${id}?owner=${OWNER}`);
       room = { id, ...data, busy: false };
@@ -348,7 +356,9 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           el.innerHTML = storyHTML(full);
           scrollDown(false);
         }
-        room.messages.push({ role: 'assistant', content: full.trim() });
+        full = wholeSentences(full.trim());
+        el.innerHTML = storyHTML(full);
+        room.messages.push({ role: 'assistant', content: full });
       } catch (e) {
         if (text) {
           // Put their words back, so nothing typed is lost.

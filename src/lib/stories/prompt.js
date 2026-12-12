@@ -118,7 +118,8 @@ export async function buildMessages({ session, character, player, settings, begi
       `- Write in the third person for ${name} and everyone else, and speak to the player as "you".`,
       `- ${name} is the heart of the story, but the world does not wait on them. Other characters from the lore may arrive, speak and act. Events, dangers, weather and consequences may happen on their own. Let the world feel alive.`,
       '- Put every spoken word in double quotation marks. Mix action, description and speech.',
-      `- About ${settings.replyWords} words. Never much longer.`,
+      `- Keep it short: about ${settings.replyWords} words, never more, in no more than ${Math.max(3, Math.round(settings.replyWords / 13))} short paragraphs. Write in the past tense. Many paragraphs are a single sentence. Plain, clear words. No long descriptions of scenery, and do not describe how anyone looks unless they have just appeared for the first time. One or two vivid details, a line of speech, a reaction, then something happens. Let silences and small gestures carry the tension.`,
+      `- This is the rhythm to match. It is an example of style only, never reuse its events:\nHannarial stopped examining the map.\n\nAcross the chamber, Shaedra gave a low laugh. Solenyra, seated near the hearth, continued sharpening her blade without looking up.\n\n\u201cWrong?\u201d Hannarial repeated quietly.\n\nBefore you could answer, the doors opened. Anthurian entered, her cloak damp from the rain.\n\n\u201cCaptain. Our scouts have returned. Three are missing.\u201d\n\nHannarial's expression changed.\n\nShe looked at Anthurian, then back at you.\n\n\u201cYou and I will finish this discussion.\u201d\n\nOutside, the fortress alarm began to sound.`,
       `- Never write what ${you} says, does, thinks or feels. Describe the world, then stop and let the player act.`,
       '- Let actions have real consequences. Fights are run a few blows at a time, with the outcome in doubt. The player can be hurt, refused, lied to or beaten.',
       '- Stay true to the character file and the lore. When the player goes somewhere the lore does not cover, invent details that fit the world, but never overturn canon.',
@@ -142,6 +143,6 @@ export async function buildMessages({ session, character, player, settings, begi
   // line, so the most important ones ride along with it every turn. Only the
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
-  last.content += `\n\n[Storyteller rules for this reply: You write only the world and the other characters. Never write a single word, action, thought or feeling for ${you}, not even a short reply. Stop as soon as it is ${you}'s turn to speak or act. About ${settings.replyWords} words. Keep every character's appearance exactly as in the character file and lore. No out-of-character text, no "(What will you do?)".]`;
+  last.content += `\n\n[Storyteller rules for this reply: You write only the world and the other characters. Never write a single word, action, thought or feeling for ${you}, not even a short reply. Stop as soon as it is ${you}'s turn to speak or act. About ${settings.replyWords} words, at most ${Math.max(3, Math.round(settings.replyWords / 13))} short paragraphs, past tense. Do not re-describe how anyone looks. If you mention a feature, it must match the character file and lore. End on a line of speech or a sudden event. No out-of-character text, no "(What will you do?)".]`;
   return { messages, loreUsed: lore.map((r) => r.name) };
 }

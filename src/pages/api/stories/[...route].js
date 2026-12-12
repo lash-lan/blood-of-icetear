@@ -156,7 +156,16 @@ function publicCharacter(r) {
 // Drop out-of-character asides a model sometimes adds, such as a closing
 // "(What will you do?)" or "[OOC: ...]" line.
 function cleanReply(text) {
-  return String(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const kept = String(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return wholeSentences(kept);
+}
+
+// If the reply was cut off by the length limit, end it at its last complete
+// sentence instead of mid-word.
+function wholeSentences(text) {
+  if (/[.!?…]["”’')*]*$/.test(text)) return text;
+  const m = text.match(/^[\s\S]*[.!?…]["”’')*]*(?=\s)/);
+  return m && m[0].length > text.length * 0.5 ? m[0].trim() : text;
 }
 
 async function chat(x) {

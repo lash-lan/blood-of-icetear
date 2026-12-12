@@ -1,6 +1,6 @@
 /* Blood of Icetear Stories. The same grounded dark palette as the main site:
-   near-black, cold silver, blood iron. Cinzel for names, Cormorant for the
-   story itself, Manrope for everything you tap. */
+   near-black, cold silver, blood iron. Cinzel for names, Literata (a typeface
+   made for reading on screens) for the story itself, Manrope for everything you tap. */
 
 :root {
   color-scheme: dark;
@@ -10,7 +10,7 @@
   --silver: #c9d3e0; --frost: #9fb8d6;
   --blood: #8e1b1b; --bloodLit: #b9312a; --bloodDim: #3a1212;
   --gold: #c9a25a;
-  --serif: 'Cormorant Garamond', Georgia, serif;
+  --serif: 'Literata', Georgia, serif;
   --title: 'Cinzel', Georgia, serif;
   --ui: Manrope, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --lift: 0 1px 1px rgba(0,0,0,.6), 0 10px 30px rgba(0,0,0,.45);
@@ -112,7 +112,7 @@ h2.section { font-family: var(--title); font-weight: 500; font-size: 17px; lette
 /* ---- the room ---- */
 .room { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--void); }
 .room .bg { position: absolute; inset: 0; background: #0b0c10 center 18% / cover no-repeat; filter: saturate(.85); }
-.room .bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,8,11,.55) 0%, rgba(7,8,11,.82) 45%, rgba(7,8,11,.97) 100%); }
+.room .bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,8,11,.62) 0%, rgba(7,8,11,.88) 40%, rgba(7,8,11,.97) 100%); }
 @media (min-width: 900px) {
   .room .bg { background-size: auto 100%; background-position: right top; }
   .room .bg::after { background: linear-gradient(90deg, rgba(7,8,11,.98) 0%, rgba(7,8,11,.9) 52%, rgba(7,8,11,.35) 100%); }
@@ -126,9 +126,9 @@ h2.section { font-family: var(--title); font-weight: 500; font-size: 17px; lette
 .log .inner { max-width: 720px; margin: 0 auto; }
 @media (min-width: 900px) { .log .inner { margin: 0 0 0 6vw; } }
 .msg { margin: 0 0 22px; }
-.msg.story { font-family: var(--serif); font-size: 20px; line-height: 1.55; color: #ece7dc; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.msg.story { font-family: var(--serif); font-size: 17.5px; font-weight: 400; line-height: 1.7; color: #f1ece2; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 .msg.story p + p { margin-top: .7em; }
-.msg.story q { quotes: none; color: #f6e8d2; font-weight: 600; }
+.msg.story q { quotes: none; color: #fff4e2; font-weight: 600; }
 .msg.story em { color: var(--silver); }
 .msg.you { margin-left: auto; max-width: 85%; width: fit-content; padding: 10px 14px; border-radius: 12px 12px 4px 12px; background: rgba(40,20,20,.78); border: 1px solid #4a1d1a; font-size: 15px; color: #f1dcd6; white-space: pre-wrap; }
 .msg .tools { display: flex; gap: 8px; margin-top: 8px; font-family: var(--ui); }
