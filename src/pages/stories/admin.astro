@@ -48,6 +48,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
         <button data-tab="chars" class="on">Characters</button>
         <button data-tab="lore">Lore library</button>
         <button data-tab="settings">Storyteller settings</button>
+        <button data-tab="rules">Storyteller rules</button>
         <button data-tab="import">Import</button>
         <button data-tab="usage">Usage</button>
       </div>
@@ -87,6 +88,17 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           <div id="loreList" style="margin-top:8px"></div>
           <button class="btn small ghost" id="loreMore" hidden style="margin-top:10px">Show more</button>
         </div>
+      </section>
+
+      <section data-panel="rules" hidden>
+        <div class="panelbox">
+          <h3>Storyteller rules</h3>
+          <p class="muted">These are the instructions the storyteller is given. Edit them in plain words and press Save. They take effect from the very next reply, no publishing needed.</p>
+          <p class="muted" style="margin-top:8px">Words in curly brackets are filled in automatically, so keep them as they are: <b>{`{character}`}</b> the main character's name, <b>{`{CHARACTER}`}</b> the same in capitals, <b>{`{player}`}</b> the player's character, <b>{`{words}`}</b> the reply length from Storyteller settings, <b>{`{paragraphs}`}</b> the most paragraphs, <b>{`{situation}`}</b> the background's opening scene.</p>
+          <p class="muted" style="margin-top:8px">If an edit goes wrong, press "Put back the original" under that box, then Save.</p>
+        </div>
+        <div id="rulesBoxes"></div>
+        <div class="actions"><span class="ok" id="rulesMsg"></span><button class="btn blood" id="saveRules">Save rules</button></div>
       </section>
 
       <section data-panel="settings" hidden>
@@ -195,6 +207,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       $$('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== name));
       if (name === 'lore') { loadDocs(); loadLore(true); }
       if (name === 'settings') loadSettings();
+      if (name === 'rules') loadRules();
       if (name === 'usage') loadUsage();
     }
 
@@ -683,6 +696,56 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       $('#stats').textContent = `${st.characters} characters, ${st.lore} lore entries, ${st.docs} documents in ${st.chunks} pieces (${st.chunksDone} read), ${st.adventures} adventures played.`;
     }
 
+
+
+    // =====================================================================
+    // Storyteller rules
+    // =====================================================================
+    const RULES = [
+      ['rulesMain', 'How to write every reply', 'The main rules: who to focus on, how people talk, length, how insolence is punished, the sample passage, and what never to do.', 22],
+      ['rulesHumans', 'How the characters treat human players', 'Only used when the player\'s character is human (their race says Human). Add anything here about how the elves see, speak to and treat humans.', 9],
+      ['rulesReminder', 'Reminder sent with every message', 'A short version of the most important rules, attached to each thing the player writes. The storyteller pays most attention to this, so put anything it keeps forgetting here too.', 8],
+      ['rulesOpening', 'How a new adventure begins', 'Used once, for the first reply of a new adventure.', 5],
+      ['rulesIntro', 'Who the storyteller is', 'The very first line it reads. After this come the character file, the background, the player sheet, the lore and the story so far, which are filled in from the other tabs.', 4],
+    ];
+
+    async function loadRules() {
+      const { settings, ruleDefaults } = await call('admin/settings');
+      $('#rulesBoxes').innerHTML = RULES.map(([k, label, help, rows]) => `
+        <div class="panelbox">
+          <h3>${label}</h3>
+          <p class="muted" style="margin-bottom:10px">${help}</p>
+          <textarea data-rule="${k}" rows="${rows}" style="width:100%;font-size:14px;min-height:${rows * 22}px">${esc(settings[k] || ruleDefaults[k])}</textarea>
+          <div class="actions" style="justify-content:space-between;margin-top:8px">
+            <small class="muted" data-rule-state="${k}"></small>
+            <button class="btn small" data-rule-reset="${k}">Put back the original</button>
+          </div>
+        </div>`).join('');
+      const state = (k) => {
+        const box = $(`[data-rule="${k}"]`);
+        $(`[data-rule-state="${k}"]`).textContent = box.value.trim() === ruleDefaults[k].trim() ? 'Original wording' : 'Edited by you';
+      };
+      RULES.forEach(([k]) => {
+        state(k);
+        $(`[data-rule="${k}"]`).oninput = () => { state(k); $('#rulesMsg').textContent = 'Not saved yet.'; };
+        $(`[data-rule-reset="${k}"]`).onclick = () => {
+          if (!confirm('Put back the original wording for this box? Your edits in it will be lost once you save.')) return;
+          $(`[data-rule="${k}"]`).value = ruleDefaults[k];
+          state(k);
+          $('#rulesMsg').textContent = 'Not saved yet.';
+        };
+      });
+      $('#saveRules').onclick = async () => {
+        const patch = {};
+        $$('[data-rule]').forEach((b) => (patch[b.dataset.rule] = b.value));
+        $('#rulesMsg').textContent = 'Saving…';
+        try {
+          await call('admin/settings', { body: patch });
+          $('#rulesMsg').textContent = 'Saved. The next reply uses these rules.';
+          RULES.forEach(([k]) => state(k));
+        } catch (e) { $('#rulesMsg').textContent = e.message; }
+      };
+    }
 
     // =====================================================================
     // Usage

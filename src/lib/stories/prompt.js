@@ -15,6 +15,7 @@
 import { db, parse, ftsQuery } from './db.js';
 import { basicsText, loreBody } from './extract.js';
 import { askText } from './llm.js';
+import { RULE_DEFAULTS, fillRules } from './rules.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -95,9 +96,18 @@ export async function buildMessages({ session, character, player, settings, begi
 
   const name = character.name;
   const you = sheet.name || 'the player';
+  // The written rules live in rules.js and can be edited on the admin page.
+  const vars = {
+    character: name, CHARACTER: name.toUpperCase(), player: you, words: settings.replyWords,
+    paragraphs: Math.max(3, Math.round(settings.replyWords / 13)),
+    situation: bg.opening ? `, in this situation: ${bg.opening}` : '',
+  };
+  // The extra rules for human players apply when the player's race says human.
+  const isHuman = /\bhuman\b/i.test(String(sheet.race || ''));
+  const rule = (k) => fillRules(String(settings[k] ?? '').trim() || RULE_DEFAULTS[k], vars);
 
   const parts = [
-    `You are the storyteller of an interactive role play set in Archavalon, the world of Blood of Icetear, a grounded dark fantasy. This is mature fiction for adults. You play ${name}, and you also play every other person, creature and force in the world. The player plays only their own character, ${you}.`,
+    rule('rulesIntro'),
 
     `THE CHARACTER FILE FOR ${name.toUpperCase()}. This is canon. Play ${name} exactly as written here: their voice, their temper, their history, their loyalties.\n───\n${character.dossier || basicsText(character)}\n───`,
 
@@ -113,22 +123,9 @@ export async function buildMessages({ session, character, player, settings, begi
 
     session.summary ? `THE STORY SO FAR\n${session.summary}` : '',
 
-    [
-      'HOW TO WRITE EVERY REPLY',
-      `- Write in the third person for ${name} and everyone else, and speak to the player as "you".`,
-      `- IT IS ABOUT THE TWO OF YOU. Every reply is a close, personal exchange between ${you} and the one character ${you} is dealing with right now, whether that is ${name} or anyone else, such as Shaedra when ${you} is alone with her. Show how that character reacts to exactly what ${you} just said or did: their answer, their face, their eyes, their hands, how close they stand, a touch, a grip, a shove. Nobody else speaks or acts unless ${you} turns to them. When ${you} is alone with someone, no one else exists.`,
-      '- Action and speech together. Show what the character does as they talk: steps closer, grips an arm, leans in, turns away. Keep speech to a few lines.',
-      '- People talk like real people. Natural, direct, everyday speech in short sentences, the way a person actually talks to someone in front of them. No grand pronouncements, no proverbs, no riddles, no speeches about duty or history. A cold character is cold in plain words.',
-      '- No filler. Never add lines about clocks, bells, weather, the light, sounds from outside, alarms, messengers, or what is happening elsewhere. Every sentence is about the people in the scene. Nothing new happens around them unless the player causes it.',
-      '- Put spoken words, and only spoken words, in double quotation marks. Narration is never in quotation marks.',
-      `- Keep it short: about ${settings.replyWords} words, never more, in no more than ${Math.max(3, Math.round(settings.replyWords / 13))} short paragraphs. Write in the past tense. Many paragraphs are a single sentence. Plain, clear words. No scenery descriptions, and do not describe how anyone looks unless they have just appeared for the first time.`,
-      `- INSOLENCE IS PUNISHED. Six months after Ashwinter, the elves of the Crimson Vale hate humans. Every Ranger lost someone to the fire, and they accepted the treaty only because the Queen ordered it. They have no patience at all. Any insult, mockery, arrogance, threat, defiance, talking back or disrespect from ${you} is answered at once with violence, in the very first sentence of the reply. Vary it: a backhand, a fist to the stomach, being thrown into a wall, kicked to the ground, dragged by the collar, a blade pressed to the throat, a beating from several Rangers. No warnings first, no laughing it off, no clever comebacks instead. Whoever is nearest does it, ${name} or a Ranger. A human gets even less mercy. They stop short of killing, because a dead treaty noble means war, but nothing else holds them back. Respect, obedience and silence earn cold tolerance, never warmth.`,
-      `- This is the rhythm and style to match. It is an example only. Never reuse its events or its wording:\nHannarial put the quill down and looked at you properly for the first time.\n\n“You're shaking.”\n\nShe came around the desk and stopped close, close enough that her breath clouded the air between you. Her hand settled on your shoulder and pushed you down into the chair.\n\n“Sit. Now tell me what happened. And don't lie to me.”`,
-      `- Never write what ${you} says, does, thinks or feels. Describe the world, then stop and let the player act.`,
-      '- Let actions have real consequences. Fights are run a few blows at a time, with the outcome in doubt. The player can be hurt, refused, lied to or beaten.',
-      '- Stay true to the character file and the lore. When the player goes somewhere the lore does not cover, invent details that fit the world, but never overturn canon.',
-      '- Stay inside the story. No notes, no disclaimers, no questions about what the player wants out of character, no lists of options unless a character in the story offers them.',
-    ].join('\n'),
+    rule('rulesMain'),
+
+    isHuman ? rule('rulesHumans') : '',
   ].filter(Boolean);
 
   const messages = [{ role: 'system', content: parts.join('\n\n') }];
@@ -137,7 +134,7 @@ export async function buildMessages({ session, character, player, settings, begi
   if (begin) {
     messages.push({
       role: 'user',
-      content: `(Begin the story${bg.opening ? `, in this situation: ${bg.opening}` : ''}. Write in the past tense. Start with ${you}, speaking to the player as "you": one or two sentences on where you were. Then bring one character face to face with ${you}, and stop the moment they speak to ${you} or demand something. Do not follow any other character around, and do not describe the camp or the morning at length.)`,
+      content: rule('rulesOpening'),
     });
   } else if (messages[messages.length - 1].role !== 'user') {
     messages.push({ role: 'user', content: '(Continue the scene.)' });
@@ -147,6 +144,6 @@ export async function buildMessages({ session, character, player, settings, begi
   // line, so the most important ones ride along with it every turn. Only the
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
-  last.content += `\n\n[Storyteller rules for this reply: You write only the world and the other characters. Never write a single word, action, thought or feeling for ${you}, not even a short reply. Stop as soon as it is ${you}'s turn to speak or act. About ${settings.replyWords} words, at most ${Math.max(3, Math.round(settings.replyWords / 13))} short paragraphs, past tense. Do not re-describe how anyone looks. If you mention a feature, it must match the character file and lore. Write only the exchange between ${you} and the character ${you} is dealing with: their words and actions toward ${you}. Natural, everyday speech. No lines about clocks, bells, alarms, weather or anything happening elsewhere. Quotation marks only for spoken words. Before writing, judge ${you}'s last line: if it was insulting, arrogant, threatening, defiant, talking back or disrespectful in any way, the first sentence of your reply is a physical blow from whoever is nearest. End on that character's words or action aimed at ${you}. No out-of-character text, no "(What will you do?)".]`;
+  last.content += '\n\n[' + rule('rulesReminder') + (isHuman ? ` ${you} is human: follow the rules for human players.` : '') + ']';
   return { messages, loreUsed: lore.map((r) => r.name) };
 }

@@ -9,6 +9,7 @@ import { tryPassword, unlocked, issueStoriesTicket, STORIES_COOKIE, storiesCooki
 import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } from '../../../lib/stories/extract.js';
 import { buildMessages, foldIfNeeded } from '../../../lib/stories/prompt.js';
 import { askStream } from '../../../lib/stories/llm.js';
+import { RULE_DEFAULTS, RULE_KEYS } from '../../../lib/stories/rules.js';
 
 import { env } from 'cloudflare:workers';
 
@@ -519,13 +520,21 @@ async function admin(method, b, c, e, { request, url, d }) {
 
   // settings
   if (b === 'settings') {
-    if (method === 'GET') return json({ settings: await getSettings() });
+    if (method === 'GET') return json({ settings: await getSettings(), ruleDefaults: RULE_DEFAULTS });
     if (method === 'POST') {
       const x = await body(request);
       const patch = {};
       for (const k of ['rpModel', 'extractModel', 'visionModel']) if (x[k]) patch[k] = s(x[k], 120);
       for (const [k, lo, hi] of [['temperature', 0, 2], ['replyTokens', 100, 4000], ['replyWords', 40, 1000], ['loreEntries', 0, 40], ['loreExcerpts', 0, 10]]) {
         if (x[k] !== undefined && x[k] !== '') patch[k] = Math.min(hi, Math.max(lo, Number(x[k]) || 0));
+      }
+      // The written rules. A box left empty or matching the original is
+      // stored as empty, meaning "use the original", so later improvements to
+      // the original still reach it.
+      for (const k of RULE_KEYS) {
+        if (typeof x[k] !== 'string') continue;
+        const v = x[k].replace(/\r\n/g, '\n').trim();
+        patch[k] = !v || v === RULE_DEFAULTS[k].trim() ? '' : v.slice(0, 30000);
       }
       return json({ settings: await saveSettings(patch) });
     }

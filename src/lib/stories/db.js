@@ -19,6 +19,7 @@
 //   st_usage       every call to OpenRouter, with its model and cost
 
 import { env } from 'cloudflare:workers';
+import { RULE_DEFAULTS } from './rules.js';
 
 export function db() {
   const d = env.PLAN_DB;
@@ -157,10 +158,12 @@ export const DEFAULT_SETTINGS = {
   extractModel: 'google/gemini-3.8-flash',
   visionModel: 'google/gemini-3.8-flash',
   temperature: 0.85,
-  replyTokens: 150,
+  replyTokens: 700,
   replyWords: 70,
   loreEntries: 10,
   loreExcerpts: 3,
+  // The storyteller's written instructions, editable on the Rules tab.
+  ...RULE_DEFAULTS,
 };
 
 export async function getSettings() {
