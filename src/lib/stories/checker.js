@@ -90,3 +90,39 @@ export async function checkerNotes({ session, settings, vars }) {
     + (notes ? `${notes}\n` : '')
     + (phrases.length ? `These exact phrases have already been used more than once. Do not use them again: ${phrases.map((p) => `"${p}"`).join(', ')}.` : '');
 }
+
+// The interpreter. Lash often writes without quotation marks, mixing what the
+// character says with what they do. Before each reply, the same model reads the
+// newest line (with the last few lines for context) and spells out what was said
+// aloud, what was done, who it was aimed at and what was meant. It runs at the
+// same time as the checker, so it adds no extra wait.
+export async function interpretLine({ session, settings, vars }) {
+  const d = db();
+  const { results } = await d.prepare('SELECT role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 5')
+    .bind(session.id).all();
+  results.reverse();
+  const newest = results.at(-1);
+  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '' };
+  const before = results.slice(0, -1).map((m) => `${m.role === 'user' ? vars.player.toUpperCase() : 'STORY'}: ${m.content}`).join('\n\n');
+  try {
+    const { text } = await askText(settings.rpModel, [
+      { role: 'system', content: fillRules(String(settings.rulesInterpreter ?? '').trim() || RULE_DEFAULTS.rulesInterpreter, vars) },
+      { role: 'user', content: [
+        before ? `WHAT HAPPENED JUST BEFORE\n${before.slice(-4000)}` : '',
+        `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
+        'Write the reading now.',
+      ].filter(Boolean).join('\n\n') },
+    ], { maxTokens: 260, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000 });
+    let out = text.trim().slice(0, 1200);
+    // The interpreter only names the tone. What follows from it is fixed here,
+    // so a careless reading cannot invent a punishment.
+    out = out.replace(/TONE:\s*\**\s*(respectful|neutral|insolent)\b[^\n]*/i, (_, t) => (t.toLowerCase() === 'insolent'
+      ? 'TONE: insolent. Punish it with real violence: a brutal beating, blow by blow, worse than anything so far, with moves not used before.'
+      : `TONE: ${t.toLowerCase()}. Nobody hits ${vars.player} for this line.`));
+    const m = out.match(/DEALING WITH:\s*\**\s*([^\n]+)/i);
+    const dealingWith = m ? m[1].replace(/[*."]/g, '').replace(/\(.*?\)/g, '').trim().slice(0, 80) : '';
+    return { text: out, dealingWith };
+  } catch {
+    return { text: '', dealingWith: '' };
+  }
+}

@@ -679,13 +679,14 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       ['replyTokens', 'Hard reply limit', 'The most the storyteller may write at once, in tokens (about three quarters of a word each).'],
       ['loreEntries', 'Lore entries per reply', 'How many library entries are pulled in for each reply.'],
       ['loreExcerpts', 'Document passages per reply', 'How many original passages from your documents are pulled in.'],
+      ['interpreter', 'Interpreter', 'Before each reply, the storyteller model first reads what you just wrote and spells out what you said aloud, what you did, who you are dealing with and what you meant, so quotation marks are not needed. Runs at the same time as the checker, so it adds almost no wait, and a little extra cost.'],
       ['checker', 'Continuity checker', 'Before each reply, the storyteller model first reads the last five replies and writes notes: where things stand, what the player just did and whether it was respectful or insolent, what has already been said and must not be repeated, and what should happen next. Adds about three seconds before each reply and about a quarter more cost.'],
     ];
 
     async function loadSettings() {
       const { settings } = await call('admin/settings');
       $('#settingsForm').innerHTML = SETTINGS.map(([k, label, help]) => `
-        <div class="${k.endsWith('Model') || k === 'checker' ? 'full' : ''}"><label>${label}</label>${k === 'checker'
+        <div class="${k.endsWith('Model') || k === 'checker' || k === 'interpreter' ? 'full' : ''}"><label>${label}</label>${k === 'checker' || k === 'interpreter'
           ? `<select data-s="${k}"><option value="1" ${Number(settings[k]) ? 'selected' : ''}>On</option><option value="0" ${Number(settings[k]) ? '' : 'selected'}>Off</option></select>`
           : `<input data-s="${k}" value="${esc(settings[k])}" />`}<small class="muted">${help}</small></div>`).join('');
       $('#saveSettings').onclick = async () => {
@@ -708,6 +709,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       ['rulesMain', 'How to write every reply', 'The main rules: who to focus on, how people talk, length, how insolence is punished, the sample passage, and what never to do.', 22],
       ['rulesHumans', 'How the characters treat human players', 'Only used when the player\'s character is human (their race says Human). Add anything here about how the elves see, speak to and treat humans.', 9],
       ['rulesReminder', 'Reminder sent with every message', 'A short version of the most important rules, attached to each thing the player writes. The storyteller pays most attention to this, so put anything it keeps forgetting here too.', 8],
+      ['rulesInterpreter', 'The interpreter', 'Runs before every reply (it can be switched off in Storyteller settings). It reads what the player just wrote and works out what was said aloud, what was done, who it was aimed at and what was meant, so the player does not need quotation marks.', 9],
       ['rulesChecker', 'The continuity checker', 'Runs before every reply (it can be switched off in Storyteller settings). It reads the last five replies and what the player wrote, then writes notes the storyteller must follow. It never writes the story itself.', 9],
       ['rulesOpening', 'How a new adventure begins', 'Used once, for the first reply of a new adventure.', 5],
       ['rulesIntro', 'Who the storyteller is', 'The very first line it reads. After this come the character file, the background, the player sheet, the lore and the story so far, which are filled in from the other tabs.', 4],

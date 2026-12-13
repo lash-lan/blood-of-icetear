@@ -159,8 +159,14 @@ function publicCharacter(r) {
 // Drop out-of-character asides a model sometimes adds, such as a closing
 // "(What will you do?)" or "[OOC: ...]" line.
 function cleanReply(text) {
-  const kept = String(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const kept = stripNotes(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return wholeSentences(kept);
+}
+
+// The interpreter's and checker's notes, and the rules reminder, ride along
+// with the player's line. If the storyteller ever copies them back, cut them out.
+function stripNotes(text) {
+  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
 }
 
 // If the reply was cut off by the length limit, end it at its last complete
@@ -194,8 +200,9 @@ async function chat(x) {
 
   const count = await d.prepare('SELECT COUNT(*) AS n FROM st_messages WHERE session_id = ?1').bind(session.id).first();
   const begin = !text && (x.begin || count.n === 0);
-  const { messages, notes } = await buildMessages({ session, character, player, settings, begin });
-  // On the local preview only, show the checker's notes in the server log.
+  const { messages, notes, reading } = await buildMessages({ session, character, player, settings, begin });
+  // On the local preview only, show the interpreter's reading and the checker's notes in the server log.
+  if (import.meta.env.DEV && reading) console.log(`\n--- INTERPRETER ---\n${reading}\n---------------------`);
   if (import.meta.env.DEV && notes) console.log(`\n--- CHECKER NOTES ---\n${notes}\n---------------------`);
 
   let upstream;
@@ -527,7 +534,7 @@ async function admin(method, b, c, e, { request, url, d }) {
       const x = await body(request);
       const patch = {};
       for (const k of ['rpModel', 'extractModel', 'visionModel']) if (x[k]) patch[k] = s(x[k], 120);
-      for (const [k, lo, hi] of [['temperature', 0, 2], ['replyTokens', 100, 4000], ['replyWords', 40, 1000], ['loreEntries', 0, 40], ['loreExcerpts', 0, 10], ['checker', 0, 1]]) {
+      for (const [k, lo, hi] of [['temperature', 0, 2], ['replyTokens', 100, 4000], ['replyWords', 40, 1000], ['loreEntries', 0, 40], ['loreExcerpts', 0, 10], ['checker', 0, 1], ['interpreter', 0, 1]]) {
         if (x[k] !== undefined && x[k] !== '') patch[k] = Math.min(hi, Math.max(lo, Number(x[k]) || 0));
       }
       // The written rules. A box left empty or matching the original is

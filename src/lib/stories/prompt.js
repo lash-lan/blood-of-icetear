@@ -16,7 +16,7 @@ import { db, parse, ftsQuery } from './db.js';
 import { basicsText, loreBody } from './extract.js';
 import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
-import { checkerNotes } from './checker.js';
+import { checkerNotes, interpretLine } from './checker.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -64,6 +64,20 @@ async function relevantLore(characterId, recentText, settings) {
   return { lore: [...picked.values()], excerpts };
 }
 
+/** The lore entry for the person the player is dealing with, if it is not the main character. */
+async function focusCharacter(who, character) {
+  const name = String(who || '').trim();
+  if (!name || name.length < 3) return null;
+  const first = name.split(/\s+/)[0];
+  if (character.name.toLowerCase().includes(first.toLowerCase())) return null;
+  try {
+    const row = await db().prepare("SELECT * FROM st_lore WHERE name LIKE ?1 OR name LIKE ?2 ORDER BY (kind = 'character') DESC, length(details) DESC LIMIT 1")
+      .bind(name, `${first}%`).first();
+    if (!row) return null;
+    return { name: row.name, text: loreBody(row).slice(0, 3000) };
+  } catch { return null; }
+}
+
 /** Fold older lines into the running summary once the conversation runs long. */
 export async function foldIfNeeded(session, settings) {
   const d = db();
@@ -90,11 +104,6 @@ export async function buildMessages({ session, character, player, settings, begi
     .bind(session.id, session.summarized_upto, WINDOW).all();
   recent.reverse();
 
-  const lookFor = [bg.name, bg.description, ...recent.slice(-4).map((m) => m.content)].join(' ').slice(-3000);
-  const { lore, excerpts } = await relevantLore(character.id, lookFor, settings);
-
-  const { results: imgs } = await d.prepare("SELECT traits FROM st_images WHERE character_id = ?1 AND traits != '' ORDER BY kind = 'portrait' DESC LIMIT 2").bind(character.id).all();
-
   const name = character.name;
   const you = sheet.name || 'the player';
   // The written rules live in rules.js and can be edited on the admin page.
@@ -106,7 +115,17 @@ export async function buildMessages({ session, character, player, settings, begi
   // The extra rules for human players apply when the player's race says human.
   const isHuman = /\bhuman\b/i.test(String(sheet.race || ''));
   const rule = (k) => fillRules(String(settings[k] ?? '').trim() || RULE_DEFAULTS[k], vars);
+  // The checker and the interpreter read the conversation at the same time.
   const notesP = settings.checker && !begin ? checkerNotes({ session, settings, vars }).catch(() => '') : Promise.resolve('');
+  const reading = settings.interpreter && !begin ? await interpretLine({ session, settings, vars }).catch(() => ({ text: '', dealingWith: '' })) : { text: '', dealingWith: '' };
+
+  // The lore for this turn, looked up from the latest lines and from whoever
+  // the player is dealing with right now.
+  const lookFor = [reading.dealingWith, bg.name, bg.description, ...recent.slice(-4).map((m) => m.content)].join(' ').slice(-3000);
+  const { lore, excerpts } = await relevantLore(character.id, lookFor, settings);
+  const focus = await focusCharacter(reading.dealingWith, character);
+
+  const { results: imgs } = await d.prepare("SELECT traits FROM st_images WHERE character_id = ?1 AND traits != '' ORDER BY kind = 'portrait' DESC LIMIT 2").bind(character.id).all();
 
   const parts = [
     rule('rulesIntro'),
@@ -118,6 +137,8 @@ export async function buildMessages({ session, character, player, settings, begi
     bg.name ? `WHERE THE STORY IS SET\n${bg.name}${bg.era ? ` (${bg.era})` : ''}\n${bg.description || ''}${bg.opening ? `\nOpening scene: ${bg.opening}` : ''}` : '',
 
     `THE PLAYER'S CHARACTER\n${sheetText(sheet, bg)}`,
+
+    focus ? `THE CHARACTER ${you.toUpperCase()} IS DEALING WITH RIGHT NOW: ${focus.name.toUpperCase()}. Play ${focus.name} true to this: their voice, their temper, their history.\n${focus.text}` : '',
 
     lore.length ? `WORLD LORE THAT MAY MATTER RIGHT NOW. Use it when it fits, and never contradict it.\n${lore.map((r) => `- ${r.name} [${r.kind}]: ${loreBody(r).replace(/\n/g, ' ').slice(0, 700)}`).join('\n')}` : '',
 
@@ -146,8 +167,9 @@ export async function buildMessages({ session, character, player, settings, begi
   // line, so the most important ones ride along with it every turn. Only the
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
+  if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. ${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.\n${reading.text}]`;
   const notes = await notesP;
   if (notes) last.content += '\n\n[' + notes + ']';
   last.content += '\n\n[' + rule('rulesReminder') + (isHuman ? ` ${you} is human: follow the rules for human players.` : '') + ']';
-  return { messages, loreUsed: lore.map((r) => r.name), notes };
+  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text };
 }

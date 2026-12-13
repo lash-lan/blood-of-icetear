@@ -159,12 +159,15 @@ export const DEFAULT_SETTINGS = {
   visionModel: 'google/gemini-3.8-flash',
   temperature: 0.85,
   replyTokens: 700,
-  replyWords: 70,
+  replyWords: 100,
   loreEntries: 10,
   loreExcerpts: 3,
   // 1 = before each reply, the continuity checker reads the last five replies
   // and writes notes for the storyteller. 0 = off.
   checker: 1,
+  // 1 = before each reply, the interpreter reads the player's newest line and
+  // spells out what was said aloud, what was done and who it was aimed at.
+  interpreter: 1,
   // The storyteller's written instructions, editable on the Rules tab.
   ...RULE_DEFAULTS,
 };

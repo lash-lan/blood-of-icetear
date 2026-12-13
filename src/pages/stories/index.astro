@@ -131,7 +131,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           ${adventures.map((a) => `<a class="row" href="#play/${a.id}" style="text-decoration:none;color:inherit">
             <span class="thumb" style="background-image:url('${img(a.portrait_id)}')"></span>
             <span class="grow"><b>${esc(a.title)}</b><small>${a.lines} lines · ${new Date(a.updated).toLocaleDateString()}</small></span>
-            <span class="muted">›</span></a>`).join('')}` : ''}
+            <button class="btn small ghost" data-del="${a.id}" aria-label="Delete this adventure" title="Delete this adventure">Delete</button></a>`).join('')}
+          ${adventures.length > 1 ? `<div style="text-align:right;margin-top:-2px"><button class="btn small ghost" id="delOld">Delete all older adventures</button></div>` : ''}` : ''}
         <h2 class="section">Choose a character</h2>
         ${chars.length ? `<div class="grid">${chars.map((c) => `
           <a class="card" href="#char/${c.id}" style="text-decoration:none;color:inherit">
@@ -140,6 +141,27 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           </a>`).join('')}</div>`
           : '<p class="muted">No characters yet. Add one in Admin.</p>'}
       </div>`;
+      // Deleting old adventures from the list, so it does not get crowded.
+      document.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const a = adventures.find((x) => String(x.id) === b.dataset.del);
+          if (!confirm(`Delete "${a?.title || 'this adventure'}" for good? This cannot be undone.`)) return;
+          b.disabled = true;
+          await call(`adventure/${b.dataset.del}?owner=${OWNER}`, { method: 'DELETE' });
+          showHome();
+        };
+      });
+      const delOld = document.getElementById('delOld');
+      if (delOld) delOld.onclick = async () => {
+        const older = adventures.slice(1);
+        if (!confirm(`Delete ${older.length} older ${older.length === 1 ? 'adventure' : 'adventures'} for good, keeping only "${adventures[0].title}"? This cannot be undone.`)) return;
+        delOld.disabled = true;
+        delOld.textContent = 'Deleting…';
+        for (const a of older) await call(`adventure/${a.id}?owner=${OWNER}`, { method: 'DELETE' });
+        showHome();
+      };
     }
 
     // =====================================================================
@@ -246,6 +268,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
 
     // Story text: paragraphs, speech in quotes highlighted, *asides* in italics.
     function storyHTML(text) {
+      // Never show the storyteller's hidden notes, should it ever copy them back.
+      text = String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
       return String(text).trim().split(/\n{2,}|\n/).filter((p) => p.trim() && !/^\s*[([].*[)\]]\s*$/.test(p)).map((p) => {
         let h = esc(p.trim());
         h = h.replace(/&quot;(.+?)&quot;/g, '<q>“$1”</q>').replace(/“(.+?)”/g, (m, s) => (m.startsWith('<') ? m : `<q>“${s}”</q>`));
