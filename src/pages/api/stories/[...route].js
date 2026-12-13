@@ -194,7 +194,9 @@ async function chat(x) {
 
   const count = await d.prepare('SELECT COUNT(*) AS n FROM st_messages WHERE session_id = ?1').bind(session.id).first();
   const begin = !text && (x.begin || count.n === 0);
-  const { messages } = await buildMessages({ session, character, player, settings, begin });
+  const { messages, notes } = await buildMessages({ session, character, player, settings, begin });
+  // On the local preview only, show the checker's notes in the server log.
+  if (import.meta.env.DEV && notes) console.log(`\n--- CHECKER NOTES ---\n${notes}\n---------------------`);
 
   let upstream;
   try {
@@ -525,7 +527,7 @@ async function admin(method, b, c, e, { request, url, d }) {
       const x = await body(request);
       const patch = {};
       for (const k of ['rpModel', 'extractModel', 'visionModel']) if (x[k]) patch[k] = s(x[k], 120);
-      for (const [k, lo, hi] of [['temperature', 0, 2], ['replyTokens', 100, 4000], ['replyWords', 40, 1000], ['loreEntries', 0, 40], ['loreExcerpts', 0, 10]]) {
+      for (const [k, lo, hi] of [['temperature', 0, 2], ['replyTokens', 100, 4000], ['replyWords', 40, 1000], ['loreEntries', 0, 40], ['loreExcerpts', 0, 10], ['checker', 0, 1]]) {
         if (x[k] !== undefined && x[k] !== '') patch[k] = Math.min(hi, Math.max(lo, Number(x[k]) || 0));
       }
       // The written rules. A box left empty or matching the original is

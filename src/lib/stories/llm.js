@@ -20,9 +20,12 @@ function headers() {
   };
 }
 
-async function call(body, purpose) {
+async function call(body, purpose, timeoutMs) {
   // Ask OpenRouter to report what each call cost, for the Usage tab.
-  const res = await fetch(ENDPOINT, { method: 'POST', headers: headers(), body: JSON.stringify({ ...body, usage: { include: true } }) });
+  const res = await fetch(ENDPOINT, {
+    method: 'POST', headers: headers(), body: JSON.stringify({ ...body, usage: { include: true } }),
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) {
     const why = data?.error?.message || `OpenRouter answered ${res.status}`;
@@ -33,8 +36,8 @@ async function call(body, purpose) {
   return { text: typeof text === 'string' ? text : '', usage: data.usage ?? null };
 }
 
-export async function askText(model, messages, { maxTokens = 1500, temperature = 0.4, purpose } = {}) {
-  return call({ model, messages, max_tokens: maxTokens, temperature }, purpose);
+export async function askText(model, messages, { maxTokens = 1500, temperature = 0.4, purpose, timeoutMs } = {}) {
+  return call({ model, messages, max_tokens: maxTokens, temperature }, purpose, timeoutMs);
 }
 
 /** Pull the first JSON object out of a reply, forgiving code fences and chatter. */

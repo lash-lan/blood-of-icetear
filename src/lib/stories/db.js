@@ -162,6 +162,9 @@ export const DEFAULT_SETTINGS = {
   replyWords: 70,
   loreEntries: 10,
   loreExcerpts: 3,
+  // 1 = before each reply, the continuity checker reads the last five replies
+  // and writes notes for the storyteller. 0 = off.
+  checker: 1,
   // The storyteller's written instructions, editable on the Rules tab.
   ...RULE_DEFAULTS,
 };

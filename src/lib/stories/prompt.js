@@ -16,6 +16,7 @@ import { db, parse, ftsQuery } from './db.js';
 import { basicsText, loreBody } from './extract.js';
 import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
+import { checkerNotes } from './checker.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -105,6 +106,7 @@ export async function buildMessages({ session, character, player, settings, begi
   // The extra rules for human players apply when the player's race says human.
   const isHuman = /\bhuman\b/i.test(String(sheet.race || ''));
   const rule = (k) => fillRules(String(settings[k] ?? '').trim() || RULE_DEFAULTS[k], vars);
+  const notesP = settings.checker && !begin ? checkerNotes({ session, settings, vars }).catch(() => '') : Promise.resolve('');
 
   const parts = [
     rule('rulesIntro'),
@@ -144,6 +146,8 @@ export async function buildMessages({ session, character, player, settings, begi
   // line, so the most important ones ride along with it every turn. Only the
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
+  const notes = await notesP;
+  if (notes) last.content += '\n\n[' + notes + ']';
   last.content += '\n\n[' + rule('rulesReminder') + (isHuman ? ` ${you} is human: follow the rules for human players.` : '') + ']';
-  return { messages, loreUsed: lore.map((r) => r.name) };
+  return { messages, loreUsed: lore.map((r) => r.name), notes };
 }
