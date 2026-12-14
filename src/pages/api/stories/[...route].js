@@ -108,6 +108,7 @@ async function handle(method, { params, request, cookies, url }) {
     if (method === 'DELETE') {
       await d.batch([
         d.prepare('DELETE FROM st_messages WHERE session_id = ?1').bind(sess.id),
+        d.prepare('DELETE FROM st_scenes WHERE session_id = ?1').bind(sess.id),
         d.prepare('DELETE FROM st_sessions WHERE id = ?1').bind(sess.id),
         d.prepare('DELETE FROM st_players WHERE id = ?1').bind(sess.player_id),
       ]);
@@ -135,6 +136,8 @@ async function handle(method, { params, request, cookies, url }) {
     // Take back the last reply and the line that asked for it.
     const drop = last[0]?.role === 'assistant' ? last.filter((m, i) => i === 0 || m.role === 'user') : last.slice(0, 1);
     for (const m of drop) await d.prepare('DELETE FROM st_messages WHERE id = ?1').bind(m.id).run();
+    // If the taken-back line had moved the scene, put the scene back as it was.
+    for (const m of drop) if (m.role === 'user') await d.prepare('UPDATE st_scenes SET scene = prev_scene, upto = 0 WHERE session_id = ?1 AND upto = ?2').bind(sess.id, m.id).run();
     return json({ removed: drop.map((m) => m.id) });
   }
 
@@ -166,7 +169,7 @@ function cleanReply(text) {
 // The interpreter's and checker's notes, and the rules reminder, ride along
 // with the player's line. If the storyteller ever copies them back, cut them out.
 function stripNotes(text) {
-  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
+  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
 }
 
 // If the reply was cut off by the length limit, end it at its last complete
@@ -200,7 +203,8 @@ async function chat(x) {
 
   const count = await d.prepare('SELECT COUNT(*) AS n FROM st_messages WHERE session_id = ?1').bind(session.id).first();
   const begin = !text && (x.begin || count.n === 0);
-  const { messages, notes, reading } = await buildMessages({ session, character, player, settings, begin });
+  const { messages, notes, reading, scene } = await buildMessages({ session, character, player, settings, begin });
+  if (import.meta.env.DEV && scene) console.log(`\n--- SCENE ---\n${scene}\n-------------`);
   // On the local preview only, show the interpreter's reading and the checker's notes in the server log.
   if (import.meta.env.DEV && reading) console.log(`\n--- INTERPRETER ---\n${reading}\n---------------------`);
   if (import.meta.env.DEV && notes) console.log(`\n--- CHECKER NOTES ---\n${notes}\n---------------------`);
@@ -317,6 +321,7 @@ async function admin(method, b, c, e, { request, url, d }) {
       d.prepare('DELETE FROM st_images WHERE character_id = ?1').bind(id),
       d.prepare('DELETE FROM st_links WHERE character_id = ?1').bind(id),
       d.prepare('DELETE FROM st_messages WHERE session_id IN (SELECT id FROM st_sessions WHERE character_id = ?1)').bind(id),
+      d.prepare('DELETE FROM st_scenes WHERE session_id IN (SELECT id FROM st_sessions WHERE character_id = ?1)').bind(id),
       d.prepare('DELETE FROM st_sessions WHERE character_id = ?1').bind(id),
       d.prepare('DELETE FROM st_players WHERE character_id = ?1').bind(id),
       d.prepare('DELETE FROM st_characters WHERE id = ?1').bind(id),

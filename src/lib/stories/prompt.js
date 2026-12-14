@@ -16,7 +16,7 @@ import { db, parse, ftsQuery } from './db.js';
 import { basicsText, loreBody } from './extract.js';
 import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
-import { checkerNotes, interpretLine } from './checker.js';
+import { checkerNotes, interpretLine, knownScene } from './checker.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -117,11 +117,13 @@ export async function buildMessages({ session, character, player, settings, begi
   const rule = (k) => fillRules(String(settings[k] ?? '').trim() || RULE_DEFAULTS[k], vars);
   // The checker and the interpreter read the conversation at the same time.
   const notesP = settings.checker && !begin ? checkerNotes({ session, settings, vars }).catch(() => '') : Promise.resolve('');
-  const reading = settings.interpreter && !begin ? await interpretLine({ session, settings, vars }).catch(() => ({ text: '', dealingWith: '' })) : { text: '', dealingWith: '' };
+  const reading = settings.interpreter && !begin ? await interpretLine({ session, settings, vars }).catch(() => ({ text: '', dealingWith: '', scene: '' })) : { text: '', dealingWith: '', scene: '' };
+  // Where the adventure is right now, as the interpreter recorded it.
+  const scene = begin ? '' : (reading.scene || await knownScene(session.id));
 
   // The lore for this turn, looked up from the latest lines and from whoever
   // the player is dealing with right now.
-  const lookFor = [reading.dealingWith, bg.name, bg.description, ...recent.slice(-4).map((m) => m.content)].join(' ').slice(-3000);
+  const lookFor = [reading.dealingWith, scene, bg.name, bg.description, ...recent.slice(-4).map((m) => m.content)].join(' ').slice(-3000);
   const { lore, excerpts } = await relevantLore(character.id, lookFor, settings);
   const focus = await focusCharacter(reading.dealingWith, character);
 
@@ -140,11 +142,11 @@ export async function buildMessages({ session, character, player, settings, begi
 
     focus ? `THE CHARACTER ${you.toUpperCase()} IS DEALING WITH RIGHT NOW: ${focus.name.toUpperCase()}. Play ${focus.name} true to this: their voice, their temper, their history.\n${focus.text}` : '',
 
-    lore.length ? `WORLD LORE THAT MAY MATTER RIGHT NOW. Use it when it fits, and never contradict it.\n${lore.map((r) => `- ${r.name} [${r.kind}]: ${loreBody(r).replace(/\n/g, ' ').slice(0, 700)}`).join('\n')}` : '',
+    lore.length ? `WORLD LORE, BACKGROUND KNOWLEDGE ONLY. Use it when it fits, and never contradict it. The people and places named here are not in the scene unless the scene says so.\n${lore.map((r) => `- ${r.name} [${r.kind}]: ${loreBody(r).replace(/\n/g, ' ').slice(0, 700)}`).join('\n')}` : '',
 
-    excerpts.length ? `PASSAGES FROM THE AUTHOR'S OWN WRITING, for tone and detail\n${excerpts.map((e) => `From "${e.title}":\n${e.text}`).join('\n\n')}` : '',
+    excerpts.length ? `PASSAGES FROM THE AUTHOR'S OWN WRITING, for tone and detail only. Their events, places and people are not part of this scene\n${excerpts.map((e) => `From "${e.title}":\n${e.text}`).join('\n\n')}` : '',
 
-    session.summary ? `THE STORY SO FAR\n${session.summary}` : '',
+    session.summary ? `THE STORY SO FAR. This is the past. Where things stand now is given beside ${you}'s newest line.\n${session.summary}` : '',
 
     rule('rulesMain'),
 
@@ -168,8 +170,9 @@ export async function buildMessages({ session, character, player, settings, begi
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
   if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. ${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.\n${reading.text}]`;
+  if (scene) last.content += `\n\n[THE SCENE RIGHT NOW. This reply happens here, with these people. Do not move to another place and do not bring in anyone who is not here, unless ${you}'s line does it.\n${scene}]`;
   const notes = await notesP;
   if (notes) last.content += '\n\n[' + notes + ']';
   last.content += '\n\n[' + rule('rulesReminder') + (isHuman ? ` ${you} is human: follow the rules for human players.` : '') + ']';
-  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text };
+  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text, scene };
 }

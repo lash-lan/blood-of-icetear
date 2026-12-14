@@ -51,7 +51,7 @@ export function repeatedPhrases(replies, max = 12) {
 /** Notes for the next reply, or '' when there is nothing to check yet. */
 export async function checkerNotes({ session, settings, vars }) {
   const d = db();
-  const { results } = await d.prepare('SELECT role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 12')
+  const { results } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 12')
     .bind(session.id).all();
   results.reverse();
   // Keep everything from the fifth-newest story reply onwards.
@@ -70,13 +70,15 @@ export async function checkerNotes({ session, settings, vars }) {
     .map((m) => `${m.role === 'user' ? 'PLAYER' : 'STORY'}: ${m.content}`).join('\n\n');
 
   const phrases = repeatedPhrases(replies);
+  const scene = await knownScene(session.id, window.at(-1)?.role === 'user' ? window.at(-1).id : 0);
   let notes = '';
   try {
     const { text } = await askText(settings.rpModel, [
       { role: 'system', content: fillRules(String(settings.rulesChecker ?? '').trim() || RULE_DEFAULTS.rulesChecker, vars) },
       { role: 'user', content: [
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO JUDGE\n${newest || '(nothing new: the story simply continues)'}`,
-        session.summary ? `THE STORY BEFORE THIS, IN SHORT\n${session.summary.slice(-2000)}` : '',
+        session.summary ? `THE STORY BEFORE THIS, IN SHORT (the past, not where things stand now)\n${session.summary.slice(-2000)}` : '',
+        scene ? `THE SCENE AS IT STOOD BEFORE THE NEWEST LINE\n${scene}` : '',
         `THE MOST RECENT REPLIES, OLDEST FIRST\n${transcript}`,
         `ONCE MORE, ${vars.player.toUpperCase()}'S NEWEST LINE, WHICH THE NEXT REPLY ANSWERS\n${newest || '(nothing new: the story simply continues)'}`,
         'Write the notes now.',
@@ -98,31 +100,70 @@ export async function checkerNotes({ session, settings, vars }) {
 // same time as the checker, so it adds no extra wait.
 export async function interpretLine({ session, settings, vars }) {
   const d = db();
-  const { results } = await d.prepare('SELECT role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 5')
+  const { results } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 5')
     .bind(session.id).all();
   results.reverse();
   const newest = results.at(-1);
-  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '' };
-  const before = results.slice(0, -1).map((m) => `${m.role === 'user' ? vars.player.toUpperCase() : 'STORY'}: ${m.content}`).join('\n\n');
+  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id) };
+  const known = await knownScene(session.id, newest.id);
+  const earlier = results.slice(0, -1);
+  const latest = earlier.at(-1)?.role === 'assistant' ? earlier.pop().content : '';
+  const before = earlier.map((m) => `${m.role === 'user' ? vars.player.toUpperCase() : 'STORY'}: ${m.content}`).join('\n\n');
   try {
     const { text } = await askText(settings.rpModel, [
       { role: 'system', content: fillRules(String(settings.rulesInterpreter ?? '').trim() || RULE_DEFAULTS.rulesInterpreter, vars) },
       { role: 'user', content: [
-        before ? `WHAT HAPPENED JUST BEFORE\n${before.slice(-4000)}` : '',
+        before ? `WHAT HAPPENED BEFORE THAT\n${before.slice(-3000)}` : '',
+        `THE CURRENT SCENE, as recorded before the latest story reply\n${known || '(not recorded yet: work it out from what happened before)'}`,
+        latest ? `THE LATEST STORY REPLY (it may have moved the scene or brought people in)\n${latest.slice(-3000)}` : '',
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
         'Write the reading now.',
       ].filter(Boolean).join('\n\n') },
-    ], { maxTokens: 260, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000 });
-    let out = text.trim().slice(0, 1200);
+    ], { maxTokens: 360, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000 });
+    let out = text.trim().slice(0, 1500);
     // The interpreter only names the tone. What follows from it is fixed here,
     // so a careless reading cannot invent a punishment.
     out = out.replace(/TONE:\s*\**\s*(respectful|neutral|insolent)\b[^\n]*/i, (_, t) => (t.toLowerCase() === 'insolent'
       ? 'TONE: insolent. Punish it with real violence: a brutal beating, blow by blow, worse than anything so far, with moves not used before.'
       : `TONE: ${t.toLowerCase()}. Nobody hits ${vars.player} for this line.`));
-    const m = out.match(/DEALING WITH:\s*\**\s*([^\n]+)/i);
-    const dealingWith = m ? m[1].replace(/[*."]/g, '').replace(/\(.*?\)/g, '').trim().slice(0, 80) : '';
-    return { text: out, dealingWith };
+    const dealingWith = heading(out, 'DEALING WITH').replace(/[."]/g, '').replace(/\(.*?\)/g, '').trim().slice(0, 80);
+    const place = heading(out, 'WHERE').slice(0, 200);
+    let present = heading(out, 'WHO IS HERE').slice(0, 300);
+    // Whoever the player is dealing with is, by definition, here.
+    const first = dealingWith.split(/\s+/)[0];
+    if (first && first.length > 2 && !present.toLowerCase().includes(first.toLowerCase())) present = present ? `${present.replace(/[.\s]+$/, '')}, ${dealingWith}` : dealingWith;
+    let scene = known;
+    if (place || dealingWith) {
+      scene = sceneText(place, present, dealingWith);
+      await d.prepare(`INSERT INTO st_scenes (session_id, upto, prev_scene, scene, updated) VALUES (?1, ?2, ?3, ?4, ?5)
+        ON CONFLICT(session_id) DO UPDATE SET upto = excluded.upto, prev_scene = excluded.prev_scene, scene = excluded.scene, updated = excluded.updated`)
+        .bind(session.id, newest.id, known, scene, Date.now()).run().catch(() => {});
+    }
+    return { text: out, dealingWith, scene };
   } catch {
-    return { text: '', dealingWith: '' };
+    return { text: '', dealingWith: '', scene: known };
   }
+}
+
+/** The text after one of the interpreter's headings, on its own line. */
+function heading(text, name) {
+  const m = String(text).match(new RegExp(`^[\\s*_#-]*${name}[\\s*_]*:[\\s*_]*(.+)$`, 'im'));
+  return m ? m[1].replace(/[*_]/g, '').trim() : '';
+}
+
+function sceneText(place, present, dealingWith) {
+  return [place && `WHERE: ${place}`, present && `WHO IS HERE: ${present}`, dealingWith && `DEALING WITH: ${dealingWith}`].filter(Boolean).join('\n');
+}
+
+/**
+ * Where the adventure stands, as the interpreter last recorded it. When the
+ * player's newest line is the one the record was made for (a fresh reply to the
+ * same line), the state from before that line is the starting point.
+ */
+export async function knownScene(sessionId, newestUserId = 0) {
+  try {
+    const row = await db().prepare('SELECT upto, prev_scene, scene FROM st_scenes WHERE session_id = ?1').bind(sessionId).first();
+    if (!row) return '';
+    return newestUserId && row.upto === newestUserId ? row.prev_scene : row.scene;
+  } catch { return ''; }
 }

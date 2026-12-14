@@ -126,6 +126,17 @@ const SCHEMA = [
     created INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS st_messages_session ON st_messages (session_id, id)`,
+  // Where each adventure is right now: the place, who is there and who the
+  // player is dealing with. The interpreter keeps it up to date. scene is the
+  // state after the player's line with id upto, prev_scene the state before
+  // it, so asking for a fresh reply to the same line starts from the right place.
+  `CREATE TABLE IF NOT EXISTS st_scenes (
+    session_id INTEGER PRIMARY KEY,
+    upto INTEGER NOT NULL DEFAULT 0,
+    prev_scene TEXT NOT NULL DEFAULT '',
+    scene TEXT NOT NULL DEFAULT '',
+    updated INTEGER NOT NULL
+  )`,
   // One row per call to OpenRouter: which model, what for, and what it cost.
   `CREATE TABLE IF NOT EXISTS st_usage (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -269,7 +269,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
     // Story text: paragraphs, speech in quotes highlighted, *asides* in italics.
     function storyHTML(text) {
       // Never show the storyteller's hidden notes, should it ever copy them back.
-      text = String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
+      text = String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
       return String(text).trim().split(/\n{2,}|\n/).filter((p) => p.trim() && !/^\s*[([].*[)\]]\s*$/.test(p)).map((p) => {
         let h = esc(p.trim());
         h = h.replace(/&quot;(.+?)&quot;/g, '<q>“$1”</q>').replace(/“(.+?)”/g, (m, s) => (m.startsWith('<') ? m : `<q>“${s}”</q>`));
