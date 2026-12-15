@@ -126,7 +126,8 @@ export async function interpretLine({ session, settings, vars }) {
     out = out.replace(/TONE:\s*\**\s*(respectful|neutral|insolent)\b[^\n]*/i, (_, t) => (t.toLowerCase() === 'insolent'
       ? 'TONE: insolent. Punish it with real violence: a brutal beating, blow by blow, worse than anything so far, with moves not used before.'
       : `TONE: ${t.toLowerCase()}. Nobody hits ${vars.player} for this line.`));
-    const dealingWith = heading(out, 'DEALING WITH').replace(/[."]/g, '').replace(/\(.*?\)/g, '').trim().slice(0, 80);
+    let dealingWith = heading(out, 'DEALING WITH').replace(/[."]/g, '').replace(/\(.*?\)/g, '').trim().slice(0, 80);
+    if (/^(no ?one|nobody|none|nothing|n\/a|alone|unknown)\b/i.test(dealingWith)) dealingWith = '';
     const place = heading(out, 'WHERE').slice(0, 200);
     let present = heading(out, 'WHO IS HERE').slice(0, 300);
     // Whoever the player is dealing with is, by definition, here.

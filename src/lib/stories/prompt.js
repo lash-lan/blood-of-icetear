@@ -170,7 +170,7 @@ export async function buildMessages({ session, character, player, settings, begi
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
   if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. ${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.\n${reading.text}]`;
-  if (scene) last.content += `\n\n[THE SCENE RIGHT NOW. This reply happens here, with these people. Do not move to another place and do not bring in anyone who is not here, unless ${you}'s line does it.\n${scene}]`;
+  if (scene) last.content += `\n\n[THE SCENE RIGHT NOW, private, never mention or describe it in the reply. This reply happens here, with these people. Do not move to another place and do not bring in anyone who is not here, unless ${you}'s line does it.\n${scene}]`;
   const notes = await notesP;
   if (notes) last.content += '\n\n[' + notes + ']';
   last.content += '\n\n[' + rule('rulesReminder') + (isHuman ? ` ${you} is human: follow the rules for human players.` : '') + ']';

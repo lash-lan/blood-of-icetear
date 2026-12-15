@@ -9,6 +9,7 @@ import { tryPassword, unlocked, issueStoriesTicket, STORIES_COOKIE, storiesCooki
 import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } from '../../../lib/stories/extract.js';
 import { buildMessages, foldIfNeeded } from '../../../lib/stories/prompt.js';
 import { askStream } from '../../../lib/stories/llm.js';
+import { runawayCut } from '../../../lib/stories/runaway.js';
 import { RULE_DEFAULTS, RULE_KEYS } from '../../../lib/stories/rules.js';
 
 import { env } from 'cloudflare:workers';
@@ -161,6 +162,11 @@ function publicCharacter(r) {
 
 // Drop out-of-character asides a model sometimes adds, such as a closing
 // "(What will you do?)" or "[OOC: ...]" line.
+// Sent in the stream when a runaway reply has been cut: the app shows only
+// what comes after the last one of these.
+const RESTART = '\u001e';
+const LOST = '[The storyteller lost its thread there. Tap "Try a different reply".]';
+
 function cleanReply(text) {
   const kept = stripNotes(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return wholeSentences(kept);
@@ -226,8 +232,9 @@ async function chat(x) {
     let buffer = '';
     let usage = null;
     const reader = upstream.body.getReader();
+    let stopped = false;
     try {
-      for (;;) {
+      while (!stopped) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += dec.decode(value, { stream: true });
@@ -244,6 +251,19 @@ async function chat(x) {
             const piece = parsed?.choices?.[0]?.delta?.content;
             if (piece) {
               full += piece;
+              const cut = runawayCut(full);
+              if (cut !== null) {
+                // The reply has started to loop. Cut it back to the last good
+                // sentence, stop the storyteller, and tell the app to show
+                // the cut version instead (everything after the marker).
+                full = full.slice(0, cut).trim();
+                const kept = full.split(/\s+/).filter(Boolean).length >= 8;
+                if (!kept) full = '';
+                await writer.write(enc.encode(RESTART + (kept ? full : LOST)));
+                stopped = true;
+                reader.cancel().catch(() => {});
+                break;
+              }
               await writer.write(enc.encode(piece));
             }
           } catch { /* a keep-alive or a partial line */ }
