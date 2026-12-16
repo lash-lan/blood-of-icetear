@@ -81,6 +81,10 @@ async function focusCharacter(who, character) {
 /** Fold older lines into the running summary once the conversation runs long. */
 export async function foldIfNeeded(session, settings) {
   const d = db();
+  // Read the summary afresh: a fold started after an earlier reply may have
+  // finished since this request began.
+  const now = await d.prepare('SELECT summary, summarized_upto FROM st_sessions WHERE id = ?1').bind(session.id).first();
+  if (now) session = { ...session, summary: now.summary, summarized_upto: now.summarized_upto };
   const { results: all } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 AND id > ?2 ORDER BY id')
     .bind(session.id, session.summarized_upto).all();
   if (all.length <= WINDOW + FOLD_AFTER) return session;
@@ -89,7 +93,7 @@ export async function foldIfNeeded(session, settings) {
   const { text } = await askText(settings.rpModel, [
     { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, wounds, items gained or lost, relationships changed, and where everyone is now. Keep every name. Keep it under 700 words. Write nothing but the summary.' },
     { role: 'user', content: `THE SUMMARY SO FAR\n${session.summary || '(the story has just begun)'}\n\nWHAT HAPPENED SINCE\n${transcript}` },
-  ], { maxTokens: 1400, temperature: 0.3, purpose: 'Story summaries' });
+  ], { maxTokens: 1400, temperature: 0.3, purpose: 'Story summaries', timeoutMs: 60000 });
   const summary = text.trim() || session.summary;
   const upto = old[old.length - 1].id;
   await d.prepare('UPDATE st_sessions SET summary = ?2, summarized_upto = ?3 WHERE id = ?1').bind(session.id, summary, upto).run();

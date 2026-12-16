@@ -53,6 +53,8 @@ label { display: block; font-size: 12px; letter-spacing: .06em; text-transform: 
 .wordmark i { font-style: normal; color: var(--silver); }
 .muted { color: var(--ink3); }
 .err { color: #ff8a7a; font-size: 14px; min-height: 1.2em; margin-top: 8px; }
+.err.notice { font-family: var(--ui); }
+.err.notice button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ok { color: #8fd4b0; }
 
 /* ---- the door ---- */

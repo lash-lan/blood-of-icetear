@@ -67,9 +67,14 @@ export async function askJSON(model, messages, { maxTokens = 6000, temperature =
 }
 
 /** Start a streamed reply. Returns OpenRouter's own response, body unread. */
-export async function askStream(model, messages, { maxTokens = 700, temperature = 0.85 } = {}) {
+export async function askStream(model, messages, { maxTokens = 700, temperature = 0.85, waitMs = 30000 } = {}) {
+  // Give up if the reply has not even started within waitMs. (Only the start:
+  // once it is streaming, the reader decides how long a silence is too long.)
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(new Error('The storyteller did not start answering in time.')), waitMs);
   const res = await fetch(ENDPOINT, {
     method: 'POST',
+    signal: ctl.signal,
     headers: headers(),
     body: JSON.stringify({
       model, messages, max_tokens: maxTokens, temperature, stream: true,
@@ -79,7 +84,7 @@ export async function askStream(model, messages, { maxTokens = 700, temperature 
       // which is what long role play otherwise drifts into.
       frequency_penalty: 0.3, presence_penalty: 0.2,
     }),
-  });
+  }).finally(() => clearTimeout(timer));
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     throw new Error(data?.error?.message || `OpenRouter answered ${res.status}`);

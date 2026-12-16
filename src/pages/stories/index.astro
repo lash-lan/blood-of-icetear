@@ -360,6 +360,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       inner.appendChild(el);
       scrollDown(true);
       let full = '';
+      let story = '';
+      let note = '';
       try {
         const r = await fetch(`${API}chat`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
@@ -377,39 +379,88 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           const { value, done } = await reader.read();
           if (done) break;
           full += dec.decode(value, { stream: true });
-          // If the reply started to loop, the server cuts it and sends the
-          // cut version after a marker: show only what follows the marker.
-          const cut = full.lastIndexOf('\u001e');
-          el.innerHTML = storyHTML(cut >= 0 ? full.slice(cut + 1) : full);
+          const v = readStream(full);
+          el.innerHTML = storyHTML(v.story) + (v.note ? `<p class="err">${esc(v.note)}</p>` : '');
           scrollDown(false);
         }
-        const cut = full.lastIndexOf('\u001e');
-        if (cut >= 0) full = full.slice(cut + 1);
-        full = wholeSentences(full.trim());
-        el.innerHTML = storyHTML(full);
-        room.messages.push({ role: 'assistant', content: full });
-      } catch (e) {
-        if (text) {
-          // Put their words back, so nothing typed is lost.
-          room.messages.pop();
-          $('#say').value = text;
+        const v = readStream(full);
+        if (!v.finished) {
+          // The reply never arrived whole: the connection dropped or the
+          // server stopped. Show what the server actually kept.
+          el.remove();
+          await reloadAfterTrouble(text, v.note || 'The reply was cut off on the way here.');
+          return;
         }
+        story = wholeSentences(v.story.trim());
+        note = v.note;
+        if (story) {
+          el.innerHTML = storyHTML(story);
+          room.messages.push({ role: 'assistant', content: story });
+        } else el.remove();
+      } catch (e) {
         el.remove();
-        room.busy = false;
-        $('#send').disabled = false;
-        renderLog();
-        const err = document.createElement('p');
-        err.className = 'err';
-        err.textContent = e.message;
-        $('#inner').appendChild(err);
-        scrollDown(true);
-        // The server may have kept the line; reload to be exact.
-        if (text) { const fresh = await call(`adventure/${room.id}?owner=${OWNER}`).catch(() => null); if (fresh) { room.messages = fresh.messages; renderLog(); $('#inner').appendChild(err); } }
+        // A dropped connection reads as "Load failed" or "Failed to fetch".
+        const msg = e instanceof TypeError ? 'The connection to the storyteller broke.' : e.message;
+        await reloadAfterTrouble(text, msg);
         return;
       }
       room.busy = false;
       $('#send').disabled = false;
       renderLog();
+      if (note) showNotice(note, !story);
+    }
+
+    // What the server has sent so far: the story text, any notice about
+    // something going wrong, and whether the reply arrived whole.
+    //   \u001e  start again: the reply was cut back, the cut version follows
+    //   \u001f  a notice for the player follows
+    //   \u0004  the reply was saved and is complete
+    function readStream(raw) {
+      const finished = raw.includes('\u0004');
+      let t = raw.replace(/\u0004/g, '');
+      const cut = t.lastIndexOf('\u001e');
+      if (cut >= 0) t = t.slice(cut + 1);
+      const n = t.indexOf('\u001f');
+      return { story: n >= 0 ? t.slice(0, n) : t, note: n >= 0 ? t.slice(n + 1).trim() : '', finished };
+    }
+
+    // A notice under the conversation. With a retry button when the player's
+    // line is still waiting for an answer.
+    function showNotice(text, retry) {
+      const p = document.createElement('p');
+      p.className = 'err notice';
+      p.textContent = text + ' ';
+      if (retry) {
+        const b = document.createElement('button');
+        b.textContent = 'Try again';
+        b.onclick = () => stream({ regenerate: true });
+        p.appendChild(b);
+      }
+      $('#inner').appendChild(p);
+      scrollDown(true);
+    }
+
+    // After something went wrong, show the adventure as the server kept it.
+    // If the player's line was kept, it is still waiting for an answer, so
+    // offer to try again rather than putting it back in the box (sending it
+    // again would make it appear twice).
+    async function reloadAfterTrouble(text, message) {
+      const fresh = await call(`adventure/${room.id}?owner=${OWNER}`).catch(() => null);
+      let waiting = false;
+      let kept = false;
+      if (fresh) {
+        room.messages = fresh.messages;
+        const last = room.messages.at(-1);
+        waiting = !last || last.role === 'user';
+        kept = room.messages.slice(-2).some((m) => m.role === 'user' && m.content === text);
+      } else if (text) room.messages.pop();
+      // Their words go back in the box only if the server never got them.
+      if (text && !kept) $('#say').value = text;
+      room.busy = false;
+      $('#send').disabled = false;
+      renderLog();
+      // If the server finished and kept the reply after all, all is well.
+      if (waiting || !fresh || (text && !kept)) showNotice(message, waiting);
     }
 
     function openMenu() {

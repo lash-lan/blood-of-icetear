@@ -9,7 +9,7 @@ import { tryPassword, unlocked, issueStoriesTicket, STORIES_COOKIE, storiesCooki
 import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } from '../../../lib/stories/extract.js';
 import { buildMessages, foldIfNeeded } from '../../../lib/stories/prompt.js';
 import { askStream } from '../../../lib/stories/llm.js';
-import { runawayCut } from '../../../lib/stories/runaway.js';
+import { runawayGuard } from '../../../lib/stories/runaway.js';
 import { RULE_DEFAULTS, RULE_KEYS } from '../../../lib/stories/rules.js';
 
 import { env } from 'cloudflare:workers';
@@ -28,7 +28,7 @@ async function body(request) {
 
 // ---- the router -------------------------------------------------------------
 
-async function handle(method, { params, request, cookies, url }) {
+async function handle(method, { params, request, cookies, url, locals }) {
   const parts = String(params.route ?? '').split('/').filter(Boolean);
   const [a, b, c] = parts;
 
@@ -142,7 +142,7 @@ async function handle(method, { params, request, cookies, url }) {
     return json({ removed: drop.map((m) => m.id) });
   }
 
-  if (method === 'POST' && a === 'chat') return chat(await body(request));
+  if (method === 'POST' && a === 'chat') return chat(await body(request), locals);
 
   // ---- everything below is the admin side ----
   if (a !== 'admin') return bad('Unknown request.', 404);
@@ -165,7 +165,30 @@ function publicCharacter(r) {
 // Sent in the stream when a runaway reply has been cut: the app shows only
 // what comes after the last one of these.
 const RESTART = '\u001e';
-const LOST = '[The storyteller lost its thread there. Tap "Try a different reply".]';
+// Comes before a message for the player about something that went wrong. The
+// app shows what follows it as a notice with a "Try again" button, not as story.
+const NOTE = '\u001f';
+// The very last thing sent, once the reply has been saved. If the app never
+// gets it, the reply was cut off on the way (a dropped connection, or the
+// server stopping the request).
+const END = '\u0004';
+const LOST = 'The storyteller lost its thread there.';
+const HICCUP = 'The storyteller\'s server is having trouble and sent nothing back, even after three tries.';
+const BROKE = 'The connection to the storyteller broke partway through.';
+// How many times to ask the storyteller before giving up on a reply.
+const TRIES = 3;
+// A reply that breaks off after this many words is kept, ending at its last
+// whole sentence. One that breaks off sooner is asked for again.
+const KEEP_WORDS = 60;
+// A reply that goes quiet this long partway through counts as broken off.
+const SILENCE_MS = 30000;
+
+/** The next piece of a stream, or an error if none comes within ms. */
+function readWithin(reader, ms) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('The storyteller went quiet.')), ms); });
+  return Promise.race([reader.read(), late]).finally(() => clearTimeout(timer));
+}
 
 function cleanReply(text) {
   const kept = stripNotes(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -186,7 +209,7 @@ function wholeSentences(text) {
   return m && m[0].length > text.length * 0.5 ? m[0].trim() : text;
 }
 
-async function chat(x) {
+async function chat(x, locals) {
   const d = db();
   const owner = s(x.owner, 64);
   let session = await d.prepare('SELECT * FROM st_sessions WHERE id = ?1 AND owner = ?2').bind(Number(x.sessionId), owner).first();
@@ -205,8 +228,6 @@ async function chat(x) {
     await d.prepare("INSERT INTO st_messages (session_id, role, content, created) VALUES (?1, 'user', ?2, ?3)").bind(session.id, text, Date.now()).run();
   }
 
-  try { session = await foldIfNeeded(session, settings); } catch { /* a failed summary just waits for next time */ }
-
   const count = await d.prepare('SELECT COUNT(*) AS n FROM st_messages WHERE session_id = ?1').bind(session.id).first();
   const begin = !text && (x.begin || count.n === 0);
   const { messages, notes, reading, scene } = await buildMessages({ session, character, player, settings, begin });
@@ -215,72 +236,122 @@ async function chat(x) {
   if (import.meta.env.DEV && reading) console.log(`\n--- INTERPRETER ---\n${reading}\n---------------------`);
   if (import.meta.env.DEV && notes) console.log(`\n--- CHECKER NOTES ---\n${notes}\n---------------------`);
 
+  // The storyteller's server sometimes refuses or drops a reply partway, for
+  // no reason on our side. Rather than show that, quietly ask again, up to
+  // TRIES times in all.
+  const open = async () => {
+    let last;
+    for (let i = 0; i < TRIES; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 700 * i));
+      try { return await askStream(settings.rpModel, messages, { maxTokens: settings.replyTokens, temperature: settings.temperature }); } catch (e) { last = e; }
+    }
+    throw last;
+  };
   let upstream;
   try {
-    upstream = await askStream(settings.rpModel, messages, { maxTokens: settings.replyTokens, temperature: settings.temperature });
+    upstream = await open();
   } catch (e) {
-    return bad(`The storyteller could not answer: ${e.message}`, 502);
+    return bad(`The storyteller could not answer, even after ${TRIES} tries: ${e.message}`, 502);
   }
 
   const { readable, writable } = new TransformStream();
   const writer = writable.getWriter();
   const enc = new TextEncoder();
   const dec = new TextDecoder();
+  const wordCount = (t) => t.split(/\s+/).filter(Boolean).length;
 
-  (async () => {
+  const work = (async () => {
     let full = '';
-    let buffer = '';
     let usage = null;
-    const reader = upstream.body.getReader();
-    let stopped = false;
-    try {
-      while (!stopped) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, nl).trim();
-          buffer = buffer.slice(nl + 1);
-          if (!line.startsWith('data:')) continue;
-          const data = line.slice(5).trim();
-          if (data === '[DONE]') continue;
-          try {
-            const parsed = JSON.parse(data);
+    let stopped = false; // cut short by the runaway guard
+    let note = '';
+    let tries = 1;
+
+    // Read one reply from the storyteller as it streams in, passing it on to
+    // the app. Returns true if it arrived whole, false if it broke off.
+    async function readOne(res) {
+      const reader = res.body.getReader();
+      const guard = runawayGuard();
+      let buffer = '';
+      let failed = false;
+      try {
+        while (!stopped) {
+          const { value, done } = await readWithin(reader, SILENCE_MS);
+          if (done) break;
+          buffer += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, nl).trim();
+            buffer = buffer.slice(nl + 1);
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (data === '[DONE]') continue;
+            let parsed;
+            try { parsed = JSON.parse(data); } catch { continue; /* a keep-alive or a partial line */ }
             if (parsed?.usage) usage = { ...parsed.usage, model: parsed.model };
+            // The storyteller's server can give up partway and say so in the stream.
+            if (parsed?.error || parsed?.choices?.[0]?.finish_reason === 'error') failed = true;
             const piece = parsed?.choices?.[0]?.delta?.content;
-            if (piece) {
-              full += piece;
-              const cut = runawayCut(full);
-              if (cut !== null) {
-                // The reply has started to loop. Cut it back to the last good
-                // sentence, stop the storyteller, and tell the app to show
-                // the cut version instead (everything after the marker).
-                full = full.slice(0, cut).trim();
-                const kept = full.split(/\s+/).filter(Boolean).length >= 8;
-                if (!kept) full = '';
-                await writer.write(enc.encode(RESTART + (kept ? full : LOST)));
-                stopped = true;
-                reader.cancel().catch(() => {});
-                break;
-              }
-              await writer.write(enc.encode(piece));
+            if (!piece) continue;
+            full += piece;
+            const cut = guard(piece);
+            if (cut !== null) {
+              // The reply has started to loop. Cut it back to the last good
+              // sentence, stop the storyteller, and tell the app to show
+              // the cut version instead (everything after the marker).
+              full = full.slice(0, cut).trim();
+              const kept = wordCount(full) >= 8;
+              if (!kept) full = '';
+              await writer.write(enc.encode(RESTART + (kept ? full : NOTE + LOST))).catch(() => {});
+              stopped = true;
+              reader.cancel().catch(() => {});
+              break;
             }
-          } catch { /* a keep-alive or a partial line */ }
+            await writer.write(enc.encode(piece)).catch(() => {});
+          }
         }
+      } catch {
+        failed = true;
+        reader.cancel().catch(() => {});
       }
-    } catch {
-      await writer.write(enc.encode('\n\n[The connection to the storyteller broke. Try again.]')).catch(() => {});
+      return !failed && (stopped || wordCount(full) > 0);
+    }
+
+    try {
+      for (;;) {
+        if (await readOne(upstream)) break;
+        // It broke off. Keep what came if it is a proper reply already;
+        // otherwise start again from nothing, while tries remain.
+        if (wordCount(full) >= KEEP_WORDS) { note = BROKE; break; }
+        if (tries >= TRIES) { full = ''; note = HICCUP; break; }
+        tries++;
+        full = '';
+        await writer.write(enc.encode(RESTART)).catch(() => {});
+        try { upstream = await open(); } catch { note = HICCUP; break; }
+      }
+      if (note) await writer.write(enc.encode((full ? '' : RESTART) + NOTE + note)).catch(() => {});
     } finally {
       await logUsage(usage?.model || settings.rpModel, 'Story replies', usage);
-      const reply = cleanReply(full);
-      if (reply) {
-        await d.prepare("INSERT INTO st_messages (session_id, role, content, created) VALUES (?1, 'assistant', ?2, ?3)").bind(session.id, reply, Date.now()).run();
+      try {
+        const reply = cleanReply(full);
+        if (reply) {
+          await d.prepare("INSERT INTO st_messages (session_id, role, content, created) VALUES (?1, 'assistant', ?2, ?3)").bind(session.id, reply, Date.now()).run();
+        }
+        await d.prepare('UPDATE st_sessions SET updated = ?2 WHERE id = ?1').bind(session.id, Date.now()).run();
+        await writer.write(enc.encode(END)).catch(() => {});
+      } catch {
+        // Without the end marker the app reloads the adventure, which shows
+        // what was actually kept.
       }
-      await d.prepare('UPDATE st_sessions SET updated = ?2 WHERE id = ?1').bind(session.id, Date.now()).run();
       await writer.close().catch(() => {});
+      // Once the adventure runs long, older lines are folded into the running
+      // summary. That takes the storyteller half a minute, so it happens here,
+      // after the reply has been delivered, and never holds a reply up.
+      await foldIfNeeded(session, settings).catch(() => { /* it tries again after the next reply */ });
     }
   })();
+  // Keep the server working until the summary is done, after the reply has gone.
+  if (locals?.cfContext?.waitUntil) locals.cfContext.waitUntil(work);
 
   return new Response(readable, {
     headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' },
