@@ -317,7 +317,9 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       };
       $('#send').onclick = send;
       $('#menuBtn').onclick = openMenu;
-      if (!data.messages.length) stream({ begin: true });
+      // A reply may still be being written from before the app was closed or
+      // reloaded: pick it up. A brand new adventure gets its opening scene.
+      if (data.messages.at(-1)?.role !== 'assistant') stream({ resume: true });
     }
 
     function renderLog() {
@@ -348,66 +350,112 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       stream({ text });
     }
 
-    async function stream({ text = '', begin = false, regenerate = false }) {
+    // Switching to another app mid-reply can drop the connection. The
+    // storyteller keeps writing on the server regardless, so on coming back
+    // the app lets go of the old connection and picks the reply up again.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && room?.busy) room.ctl?.abort();
+    });
+    const onScreen = () => new Promise((resolve) => {
+      if (document.visibilityState === 'visible') return resolve();
+      const back = () => {
+        if (document.visibilityState !== 'visible') return;
+        document.removeEventListener('visibilitychange', back);
+        resolve();
+      };
+      document.addEventListener('visibilitychange', back);
+    });
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    // Send a line (or ask for the opening scene, or another go at the last
+    // reply) and show the reply as it is written. With resume, send nothing:
+    // only pick up a reply that may still be being written from before.
+    async function stream({ text = '', begin = false, regenerate = false, resume = false }) {
       if (room.busy) return;
+      const mine = room;
       room.busy = true;
       $('#send').disabled = true;
       if (regenerate && room.messages.at(-1)?.role === 'assistant') room.messages.pop();
       renderLog();
-      const inner = $('#inner');
       const el = document.createElement('div');
       el.className = 'msg story cursor';
-      inner.appendChild(el);
+      $('#inner').appendChild(el);
       scrollDown(true);
-      let full = '';
-      let story = '';
-      let note = '';
-      try {
-        const r = await fetch(`${API}chat`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sessionId: room.id, owner: OWNER, text, begin, regenerate }),
-        });
-        if (r.status === 401) { location.reload(); return; }
-        if (!r.ok) {
-          let msg = `The storyteller could not answer (${r.status}).`;
-          try { msg = (await r.json()).error || msg; } catch { /* empty */ }
-          throw new Error(msg);
+      let sent = resume; // once true, only watch: the line is never sent twice
+      let note = '';     // the last notice from the server
+      let fails = 0;     // connections lost in a row while the app is on screen
+      for (;;) {
+        const ctl = new AbortController();
+        room.ctl = ctl;
+        let raw = '';
+        try {
+          const watching = sent;
+          sent = true;
+          const r = watching
+            ? await fetch(`${API}chat/${room.id}?owner=${OWNER}`, { cache: 'no-store', signal: ctl.signal })
+            : await fetch(`${API}chat`, {
+                method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+                body: JSON.stringify({ sessionId: room.id, owner: OWNER, text, begin, regenerate }),
+              });
+          if (r.status === 401) { location.reload(); return; }
+          if (r.status === 204) break; // nothing being written now: see what the server kept
+          if (!r.ok) {
+            note = r.status === 409 ? 'The storyteller was still finishing the last reply. Wait a moment, then send your line again.'
+              : `The storyteller could not answer (${r.status}).`;
+            try { note = r.status === 409 ? note : (await r.json()).error || note; } catch { /* empty */ }
+            break;
+          }
+          const reader = r.body.getReader();
+          const dec = new TextDecoder();
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (room !== mine) return;
+            raw += dec.decode(value, { stream: true });
+            fails = 0;
+            const v = readStream(raw);
+            el.innerHTML = storyHTML(v.story) + (v.note ? `<p class="err">${esc(v.note)}</p>` : '');
+            scrollDown(false);
+          }
+        } catch (e) {
+          // A lost connection reads as a TypeError ("Failed to fetch"), and
+          // coming back to the app aborts the old one on purpose. Anything
+          // else is a real fault.
+          if (!(e instanceof TypeError) && e?.name !== 'AbortError') { note = e.message; break; }
         }
-        const reader = r.body.getReader();
-        const dec = new TextDecoder();
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          full += dec.decode(value, { stream: true });
-          const v = readStream(full);
-          el.innerHTML = storyHTML(v.story) + (v.note ? `<p class="err">${esc(v.note)}</p>` : '');
-          scrollDown(false);
-        }
-        const v = readStream(full);
-        if (!v.finished) {
-          // The reply never arrived whole: the connection dropped or the
-          // server stopped. Show what the server actually kept.
-          el.remove();
-          await reloadAfterTrouble(text, v.note || 'The reply was cut off on the way here.');
-          return;
-        }
-        story = wholeSentences(v.story.trim());
-        note = v.note;
-        if (story) {
-          el.innerHTML = storyHTML(story);
-          room.messages.push({ role: 'assistant', content: story });
-        } else el.remove();
-      } catch (e) {
-        el.remove();
-        // A dropped connection reads as "Load failed" or "Failed to fetch".
-        const msg = e instanceof TypeError ? 'The connection to the storyteller broke.' : e.message;
-        await reloadAfterTrouble(text, msg);
-        return;
+        if (room !== mine) return;
+        const v = readStream(raw);
+        if (v.note) note = v.note;
+        if (v.finished) return finishReply(v, el);
+        // The connection ended before the reply did. Once the app is on
+        // screen, pick the reply up again from the server.
+        if (ctl.signal.aborted) continue;
+        if (document.visibilityState !== 'visible') { await onScreen(); continue; }
+        if (++fails > 3) { note ||= 'The connection to the storyteller broke.'; break; }
+        await pause(800 * fails);
       }
+      if (room !== mine) return;
+      el.remove();
+      // A brand new adventure with nothing being written: begin it.
+      if (resume && !note && !room.messages.length) {
+        room.busy = false;
+        return stream({ begin: true });
+      }
+      await reloadAfterTrouble(text, note);
+    }
+
+    function finishReply(v, el) {
+      const story = wholeSentences(v.story.trim());
+      if (story) {
+        el.innerHTML = storyHTML(story);
+        room.messages.push({ role: 'assistant', content: story });
+      } else el.remove();
       room.busy = false;
+      room.ctl = null;
       $('#send').disabled = false;
       renderLog();
-      if (note) showNotice(note, !story);
+      if (v.note) showNotice(v.note, !story);
+      else if (!story) reloadAfterTrouble('', '');
     }
 
     // What the server has sent so far: the story text, any notice about
@@ -457,8 +505,13 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       // Their words go back in the box only if the server never got them.
       if (text && !kept) $('#say').value = text;
       room.busy = false;
+      room.ctl = null;
       $('#send').disabled = false;
       renderLog();
+      if (!message) {
+        message = text && !kept ? 'Your line did not reach the storyteller. It is back in the box, ready to send again.'
+          : text ? 'The storyteller stopped before answering.' : 'Your last line has no answer yet.';
+      }
       // If the server finished and kept the reply after all, all is well.
       if (waiting || !fresh || (text && !kept)) showNotice(message, waiting);
     }

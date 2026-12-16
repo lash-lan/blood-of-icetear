@@ -2,7 +2,8 @@
 	"compatibility_date": "2026-04-20",
 	"compatibility_flags": ["global_fetch_strictly_public"],
 	"name": "personal-website",
-	"main": "@astrojs/cloudflare/entrypoints/server",
+	// Astro's own entry, plus the Stories background worker (src/worker.js).
+	"main": "./src/worker.js",
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS"
@@ -13,6 +14,22 @@
 		{
 			"binding": "PLAN_DB",
 			"database_name": "lash-plan"
+		}
+	],
+	// Stories: one background worker per adventure writes each reply, so a
+	// reply finishes even if the player's phone lets go of the connection.
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "STORYTELLER",
+				"class_name": "Storyteller"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["Storyteller"]
 		}
 	],
 	"observability": {
