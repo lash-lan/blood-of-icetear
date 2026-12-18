@@ -12,8 +12,14 @@
 import { db } from './db.js';
 import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
+import { wornWords, weaponFidgets, namedSubjects } from './variety.js';
 
 const REPLIES = 5;
+
+/** The story part of a running summary, without the list of people at its end. */
+export function storyPart(summary) {
+  return String(summary || '').split(/\n[\s*#_]*PEOPLE\b/)[0].trim();
+}
 
 const STOP = new Set(('a an the and or but if then so of to in on at by for with from into onto over under up down out off as is was were be been '
   + 'are am it its it\'s this that these those there here he she they them his her their hers him you your yours i me my we us our '
@@ -51,9 +57,11 @@ export function repeatedPhrases(replies, max = 12) {
 /** Notes for the next reply, or '' when there is nothing to check yet. */
 export async function checkerNotes({ session, settings, vars }) {
   const d = db();
-  const { results } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 12')
+  // Twenty lines back, so the word counter below sees about eight replies.
+  const { results: longer } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 20')
     .bind(session.id).all();
-  results.reverse();
+  longer.reverse();
+  const results = longer.slice(-12);
   // Keep everything from the fifth-newest story reply onwards.
   let seen = 0;
   let from = results.length;
@@ -71,26 +79,44 @@ export async function checkerNotes({ session, settings, vars }) {
 
   const phrases = repeatedPhrases(replies);
   const scene = await knownScene(session.id, window.at(-1)?.role === 'user' ? window.at(-1).id : 0);
+  // Subjects and habits the story keeps coming back to. Names, the place and
+  // whatever the player just wrote about are left out: those are meant to recur.
+  const allReplies = longer.filter((m) => m.role === 'assistant').map((m) => m.content);
+  const worn = wornWords(allReplies, [newest, scene, vars.player, vars.character].join(' '));
+  // Hands drifting to weapons. Twice in the last few replies makes it a habit.
+  const fidgets = weaponFidgets(allReplies);
+  const fidget = fidgets.length >= 2
+    ? `Hands keep going to weapons in these replies, for example: ${fidgets.slice(0, 2).map((x) => `"${x}"`).join(' ')} In this reply nobody reaches for, touches, grips, rests a hand on or moves a hand toward a weapon, a hilt or a belt, unless they use the weapon right then.`
+    : '';
+  // Big named events from the lore (Ashwinter) that keep being brought up.
+  const events = await d.prepare("SELECT name FROM st_lore WHERE kind = 'event'").all().then((r) => r.results.map((x) => x.name)).catch(() => []);
+  const dwelt = namedSubjects(allReplies, events, newest);
+  const dwelling = dwelt.length
+    ? `${dwelt.join(' and ')} came up in the recent replies. Leave ${dwelt.length > 1 ? 'them' : 'it'} out of this reply completely: nobody mentions ${dwelt.length > 1 ? 'them' : 'it'}, the fire or the war, and the talk turns to something else.`
+    : '';
   let notes = '';
   try {
     const { text } = await askText(settings.rpModel, [
       { role: 'system', content: fillRules(String(settings.rulesChecker ?? '').trim() || RULE_DEFAULTS.rulesChecker, vars) },
       { role: 'user', content: [
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO JUDGE\n${newest || '(nothing new: the story simply continues)'}`,
-        session.summary ? `THE STORY BEFORE THIS, IN SHORT (the past, not where things stand now)\n${session.summary.slice(-2000)}` : '',
+        session.summary ? `THE STORY BEFORE THIS, IN SHORT (the past, not where things stand now)\n${storyPart(session.summary).slice(-2000)}` : '',
         scene ? `THE SCENE AS IT STOOD BEFORE THE NEWEST LINE\n${scene}` : '',
         `THE MOST RECENT REPLIES, OLDEST FIRST\n${transcript}`,
         `ONCE MORE, ${vars.player.toUpperCase()}'S NEWEST LINE, WHICH THE NEXT REPLY ANSWERS\n${newest || '(nothing new: the story simply continues)'}`,
         'Write the notes now.',
       ].filter(Boolean).join('\n\n') },
-    ], { maxTokens: 320, temperature: 0.2, purpose: 'Story checker', timeoutMs: 20000 });
-    notes = text.trim().slice(0, 1500);
+    ], { maxTokens: 400, temperature: 0.2, purpose: 'Story checker', timeoutMs: 20000 });
+    notes = text.trim().slice(0, 1800);
   } catch { /* no notes this time */ }
 
-  if (!notes && !phrases.length) return '';
+  if (!notes && !phrases.length && !worn.length && !fidget && !dwelling) return '';
   return 'CONTINUITY NOTES FROM THE CHECKER, who has read the recent replies. The next reply must follow them.\n'
     + (notes ? `${notes}\n` : '')
-    + (phrases.length ? `These exact phrases have already been used more than once. Do not use them again: ${phrases.map((p) => `"${p}"`).join(', ')}.` : '');
+    + (phrases.length ? `These exact phrases have already been used more than once. Do not use them again: ${phrases.map((p) => `"${p}"`).join(', ')}.\n` : '')
+    + (worn.length ? `These words have turned up in most of the recent replies. Leave them out of this reply, and drop the subject or habit behind them: ${worn.join(', ')}.\n` : '')
+    + (fidget ? `${fidget}\n` : '')
+    + dwelling;
 }
 
 // The interpreter. Lash often writes without quotation marks, mixing what the
@@ -119,8 +145,8 @@ export async function interpretLine({ session, settings, vars }) {
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
         'Write the reading now.',
       ].filter(Boolean).join('\n\n') },
-    ], { maxTokens: 360, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000 });
-    let out = text.trim().slice(0, 1500);
+    ], { maxTokens: 460, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000 });
+    let out = text.trim().slice(0, 1900);
     // The interpreter only names the tone. What follows from it is fixed here,
     // so a careless reading cannot invent a punishment.
     out = out.replace(/TONE:\s*\**\s*(respectful|neutral|insolent)\b[^\n]*/i, (_, t) => (t.toLowerCase() === 'insolent'

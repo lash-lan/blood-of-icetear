@@ -8,6 +8,7 @@ import { db, ensure, json, parse, getSettings, saveSettings, loreKey, indexLore,
 import { tryPassword, unlocked, issueStoriesTicket, STORIES_COOKIE, storiesCookieOptions } from '../../../lib/stories/auth.js';
 import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } from '../../../lib/stories/extract.js';
 import { RULE_DEFAULTS, RULE_KEYS } from '../../../lib/stories/rules.js';
+import { storyPart } from '../../../lib/stories/checker.js';
 
 import { env } from 'cloudflare:workers';
 
@@ -117,7 +118,7 @@ async function handle(method, { params, request, cookies, url }) {
       const ch = await d.prepare('SELECT * FROM st_characters WHERE id = ?1').bind(sess.character_id).first();
       const { results: messages } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 ORDER BY id').bind(sess.id).all();
       return json({
-        adventure: { id: sess.id, title: sess.title, summary: sess.summary },
+        adventure: { id: sess.id, title: sess.title, summary: storyPart(sess.summary) },
         character: ch ? publicCharacter(ch) : null,
         sheet: parse(player?.sheet, {}),
         background: parse(player?.background, {}),

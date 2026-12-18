@@ -49,7 +49,7 @@ function cleanReply(text) {
 // The interpreter's and checker's notes, and the rules reminder, ride along
 // with the player's line. If the storyteller ever copies them back, cut them out.
 function stripNotes(text) {
-  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
+  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|FRESH NAMES|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
 }
 
 // If the reply was cut off by the length limit, end it at its last complete
