@@ -188,6 +188,65 @@ async function watch(id, owner) {
   return storyteller(session.id).fetch('https://storyteller/watch');
 }
 
+// ---- the writing room -------------------------------------------------------
+
+// Conversations with the storyteller model, out of the role play. Each one has
+// its own background worker, the same kind the adventures use, so an answer
+// carries on while the phone is in another app.
+function writerFor(chatId) {
+  return env.STORYTELLER.get(env.STORYTELLER.idFromName(`writer:${chatId}`));
+}
+
+// The largest picture accepted, as a data address. The page shrinks pictures
+// well below this before sending them.
+const MAX_PICTURE = 1_500_000;
+
+async function writingRoom(method, c, e, { request, url, d }) {
+  if (method === 'GET' && !c) {
+    const { results } = await d.prepare(`SELECT w.id, w.title, w.updated, (SELECT COUNT(*) FROM st_writer_msgs m WHERE m.chat_id = w.id) AS lines
+      FROM st_writer_chats w ORDER BY w.updated DESC LIMIT 200`).all();
+    return json({ chats: results });
+  }
+  if (method === 'POST' && !c) {
+    const now = Date.now();
+    const row = await d.prepare("INSERT INTO st_writer_chats (title, created, updated) VALUES ('', ?1, ?1) RETURNING id").bind(now).first();
+    return json({ chatId: row.id });
+  }
+  const chat = c ? await d.prepare('SELECT * FROM st_writer_chats WHERE id = ?1').bind(Number(c)).first() : null;
+  if (!chat) return bad('No such conversation.', 404);
+
+  if (method === 'GET' && !e) {
+    const { results } = await d.prepare(`SELECT id, role, content, image != '' AS has_image, seen, doc_name, created
+      FROM st_writer_msgs WHERE chat_id = ?1 ORDER BY id`).bind(chat.id).all();
+    return json({ chat, messages: results });
+  }
+  if (method === 'GET' && e === 'picture') {
+    const m = await d.prepare('SELECT image FROM st_writer_msgs WHERE id = ?1 AND chat_id = ?2').bind(Number(url.searchParams.get('m')), chat.id).first();
+    const found = m?.image?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!found) return new Response('Not found', { status: 404 });
+    const bytes = Uint8Array.from(atob(found[2]), (ch) => ch.charCodeAt(0));
+    return new Response(bytes, { headers: { 'content-type': found[1], 'cache-control': 'private, max-age=604800, immutable' } });
+  }
+  if (method === 'DELETE' && !e) {
+    await d.batch([
+      d.prepare('DELETE FROM st_writer_msgs WHERE chat_id = ?1').bind(chat.id),
+      d.prepare('DELETE FROM st_writer_chats WHERE id = ?1').bind(chat.id),
+    ]);
+    return json({ ok: true });
+  }
+  if (method === 'POST' && e === 'send') {
+    const x = await body(request);
+    const image = typeof x.image === 'string' ? x.image : '';
+    if (image && (image.length > MAX_PICTURE || !/^data:image\/(jpeg|png|webp);base64,/.test(image))) return bad('That picture is too large, or not a picture.');
+    return writerFor(chat.id).fetch('https://storyteller/write', {
+      method: 'POST',
+      body: JSON.stringify({ chatId: chat.id, text: s(x.text, 20000), image, docName: s(x.docName, 120), docText: s(x.docText, 40000) }),
+    });
+  }
+  if (method === 'GET' && e === 'watch') return writerFor(chat.id).fetch('https://storyteller/watch');
+  return bad('Unknown request.', 404);
+}
+
 // ---- admin ------------------------------------------------------------------
 
 function cleanList(list, fields, max) {
@@ -202,6 +261,8 @@ const ROLE_FIELDS = { name: 80, description: 300 };
 const BASIC_FIELDS = ['title', 'tagline', 'race', 'age', 'gender', 'era', 'home', 'appearance', 'personality', 'speech', 'role', 'background', 'notes'];
 
 async function admin(method, b, c, e, { request, url, d }) {
+  if (b === 'writer') return writingRoom(method, c, e, { request, url, d });
+
   // characters
   if (b === 'characters' && method === 'GET') {
     const { results } = await d.prepare('SELECT * FROM st_characters ORDER BY name').all();

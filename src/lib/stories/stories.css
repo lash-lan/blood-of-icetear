@@ -180,3 +180,18 @@ h2.section { font-family: var(--title); font-weight: 500; font-size: 17px; lette
 .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--edge); color: var(--ink2); margin-right: 6px; text-transform: uppercase; letter-spacing: .05em; }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .dossier { min-height: 360px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+
+/* ---- the writing room ---- */
+.wlog { max-height: 62vh; overflow-y: auto; margin: 12px 0 4px; padding-right: 4px; }
+.wlog .msg.story { font-size: 16.5px; text-shadow: none; }
+.wlog .msg.you { max-width: 92%; }
+.wpic { display: block; max-width: 240px; max-height: 280px; border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--edge); }
+.wseen { margin-top: 8px; font-size: 13px; color: var(--ink2); }
+.wseen summary { cursor: pointer; color: var(--ink3); }
+.wattach { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: 14px; }
+.wattach img { height: 54px; border-radius: 6px; border: 1px solid var(--edge); }
+.wtext { width: 100%; min-height: 96px; margin-top: 6px; }
+@media (max-width: 760px) {
+  .wlist { max-height: 30vh; overflow-y: auto; }
+  .wlog { max-height: none; }
+}

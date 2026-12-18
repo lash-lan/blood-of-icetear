@@ -46,6 +46,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
 
       <div class="tabs" id="tabs">
         <button data-tab="chars" class="on">Characters</button>
+        <button data-tab="writer">Writing room</button>
         <button data-tab="lore">Lore library</button>
         <button data-tab="settings">Storyteller settings</button>
         <button data-tab="rules">Storyteller rules</button>
@@ -60,6 +61,30 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
             <button class="btn small" id="newChar" style="margin-top:10px;width:100%">+ New character</button>
           </div>
           <div id="editor"><p class="muted">Pick a character on the left, or make a new one.</p></div>
+        </div>
+      </section>
+
+      <section data-panel="writer" hidden>
+        <div class="split">
+          <div>
+            <button class="btn small" id="wNew" style="width:100%;margin-bottom:10px">+ New conversation</button>
+            <div class="list wlist" id="wList"></div>
+          </div>
+          <div class="panelbox">
+            <h3>Writing room</h3>
+            <p class="muted" id="wAbout">Talk to the storyteller model directly, outside the role play: ask it to write scenes, build characters, invent names, sort out lore or rework your own writing. It knows your characters and looks up your lore as you talk. Attach a picture and a model that can see describes it first, or attach a document for it to read.</p>
+            <div class="wlog" id="wLog"></div>
+            <div class="wattach" id="wAttach" hidden></div>
+            <textarea id="wText" class="wtext" placeholder="Ask for a scene, a character, names, ideas…"></textarea>
+            <input type="file" id="wFile" hidden />
+            <div class="actions" style="margin-top:10px;justify-content:space-between">
+              <div style="display:flex;gap:8px">
+                <button class="btn small ghost" id="wAttachBtn" title="Attach a picture or a document">Attach</button>
+                <button class="btn small ghost" id="wDelete" hidden>Delete conversation</button>
+              </div>
+              <button class="btn blood" id="wSend">Send</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -200,6 +225,9 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       $$('#tabs button').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
       $('#docFiles').accept = DOC_KINDS;
       loadChars();
+      startWriter();
+      const tab = location.hash.slice(1);
+      if (tab && $(`#tabs button[data-tab="${tab}"]`)) showTab(tab);
     }
 
     function showTab(name) {
@@ -209,6 +237,270 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       if (name === 'settings') loadSettings();
       if (name === 'rules') loadRules();
       if (name === 'usage') loadUsage();
+      if (name === 'writer') loadWriter();
+      // The address remembers the tab, so the writing room can be bookmarked.
+      history.replaceState(null, '', name === 'chars' ? location.pathname : `#${name}`);
+    }
+
+    // =====================================================================
+    // Writing room
+    // =====================================================================
+    // Answers are written by a background worker on the server and streamed
+    // here, with the same markers as the story replies: what follows the last
+    // RESTART is the answer so far, NOTE starts a notice, END means it was saved.
+    const W_RESTART = '\u001e';
+    const W_NOTE = '\u001f';
+    const W_END = '\u0004';
+    let wChats = [];
+    let wChat = null;     // { id, title, messages }
+    let wBusy = false;
+    let wCtl = null;      // the connection reading the answer now
+    let wAttach = null;   // { image } or { docName, docText }
+    let wNotice = null;   // { text, retry }
+
+    function startWriter() {
+      $('#wNew').onclick = () => { if (!wBusy) { wChat = null; wNotice = null; renderWriterList(); renderChat(); $('#wText').focus(); } };
+      $('#wSend').onclick = () => wSend();
+      $('#wText').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); wSend(); } });
+      $('#wFile').accept = `image/*,${DOC_KINDS}`;
+      $('#wAttachBtn').onclick = () => $('#wFile').click();
+      $('#wFile').onchange = async () => {
+        const file = $('#wFile').files[0];
+        $('#wFile').value = '';
+        if (file) await attach(file);
+      };
+      $('#wDelete').onclick = async () => {
+        if (!wChat || wBusy) return;
+        if (!confirm('Delete this whole conversation? This cannot be undone.')) return;
+        await call(`admin/writer/${wChat.id}`, { method: 'DELETE' });
+        wChat = null;
+        await loadWriter(null, true);
+      };
+      // Coming back to the page while an answer is being written: the old
+      // connection may be dead without knowing it, so drop it and rejoin.
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && wBusy && wCtl) { wCtl.deliberate = true; wCtl.abort(); }
+      });
+    }
+
+    async function loadWriter(selectId, fresh = false) {
+      try {
+        const { chats } = await call('admin/writer');
+        wChats = chats;
+        const id = selectId ?? (fresh ? chats[0]?.id : (wChat?.id ?? chats[0]?.id));
+        if (id && !wBusy) await openChat(id, true);
+        else { renderWriterList(); if (!wChat) renderChat(); }
+      } catch (e) {
+        $('#wLog').innerHTML = `<p class="err">${esc(e.message)}</p>`;
+      }
+    }
+
+    function renderWriterList() {
+      const list = $('#wList');
+      list.innerHTML = wChats.length
+        ? wChats.map((c) => `<button data-id="${c.id}" class="${c.id === wChat?.id ? 'on' : ''}"><span><b>${esc(c.title || 'New conversation')}</b><br><small class="muted">${new Date(c.updated).toLocaleDateString()} · ${c.lines} messages</small></span></button>`).join('')
+        : '<p class="muted">No conversations yet. Type below to start one.</p>';
+      $$('button', list).forEach((b) => (b.onclick = () => { if (!wBusy) openChat(Number(b.dataset.id), true); }));
+      $('#wDelete').hidden = !wChat;
+    }
+
+    async function openChat(id, mayResume) {
+      const { chat, messages } = await call(`admin/writer/${id}`);
+      if (wChat?.id !== chat.id) wNotice = null;
+      wChat = { ...chat, messages };
+      renderWriterList();
+      renderChat();
+      // The newest message has no answer: it may still be being written (the
+      // page was closed or reloaded meanwhile), so rejoin it.
+      if (mayResume && messages.at(-1)?.role === 'user') wStream(null, true);
+    }
+
+    // Plain text to safe HTML: paragraphs, line breaks, headings, **bold** and
+    // *italics*. Code-block marks the model sometimes adds are dropped.
+    function writerHTML(text) {
+      return String(text).replace(/^\s*```\w*\s*$/gm, '').trim().split(/\n{2,}/).map((p) => `<p>${esc(p)
+        .replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>').replace(/^\s*[*-]\s+/gm, '• ')
+        .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>')}</p>`).join('');
+    }
+
+    function messageHTML(m, i) {
+      if (m.role === 'user') {
+        const pic = m.localImage || (m.has_image ? `${API}admin/writer/${wChat.id}/picture?m=${m.id}` : '');
+        return `<div class="msg you">${pic ? `<img class="wpic" src="${esc(pic)}" alt="Attached picture" />` : ''}`
+          + `${m.doc_name ? `<div><span class="tag">Document</span>${esc(m.doc_name)}</div>` : ''}${esc(m.content)}`
+          + `${m.seen ? `<details class="wseen"><summary>What the picture shows</summary>${writerHTML(m.seen)}</details>` : ''}</div>`;
+      }
+      return `<div class="msg story">${writerHTML(m.content)}<div class="tools"><button data-copy="${i}">Copy</button></div></div>`;
+    }
+
+    // live: the answer being written now, if any.
+    function renderChat(live) {
+      const log = $('#wLog');
+      const msgs = wChat?.messages || [];
+      $('#wAbout').hidden = msgs.length > 0 || !!live;
+      let html = msgs.map(messageHTML).join('');
+      if (live) html += `<div class="msg story">${live.text ? writerHTML(live.text) : `<p class="muted"><em>${esc(live.waiting)}</em></p>`}</div>`;
+      if (wNotice && !live) {
+        html += `<p class="err notice">${esc(wNotice.text)} ${wNotice.retry ? '<button id="wRetry">Try again</button>' : ''}</p>`;
+      }
+      log.innerHTML = html;
+      $$('[data-copy]', log).forEach((b) => (b.onclick = async () => {
+        await navigator.clipboard.writeText(msgs[Number(b.dataset.copy)].content).catch(() => {});
+        b.textContent = 'Copied';
+        setTimeout(() => (b.textContent = 'Copy'), 1500);
+      }));
+      const retry = $('#wRetry');
+      if (retry) retry.onclick = () => { wNotice = null; wStream({}, false); };
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function renderAttachment() {
+      const box = $('#wAttach');
+      box.hidden = !wAttach;
+      if (!wAttach) { box.innerHTML = ''; return; }
+      box.innerHTML = (wAttach.image ? `<img src="${wAttach.image}" alt="" />` : `<span class="tag">Document</span><span>${esc(wAttach.docName)}</span>`)
+        + `${wAttach.note ? `<span class="muted">${esc(wAttach.note)}</span>` : ''}<button class="btn small ghost" id="wUnattach">Remove</button>`;
+      $('#wUnattach').onclick = () => { wAttach = null; renderAttachment(); };
+    }
+
+    async function attach(file) {
+      const box = $('#wAttach');
+      box.hidden = false;
+      box.innerHTML = '<span class="muted">Reading the file…</span>';
+      try {
+        if (file.type.startsWith('image/')) {
+          wAttach = { image: await pictureAddress(file) };
+        } else {
+          const text = await readDocument(file);
+          const words = text.split(/\s+/).filter(Boolean).length;
+          wAttach = { docName: file.name, docText: text.slice(0, 40000), note: text.length > 40000 ? `${words.toLocaleString()} words, only the first part is sent` : `${words.toLocaleString()} words` };
+        }
+      } catch (e) {
+        wAttach = null;
+        box.innerHTML = `<span class="err">${esc(e.message || 'That file could not be read.')}</span>`;
+        return;
+      }
+      renderAttachment();
+    }
+
+    // A picture, shrunk in the browser to a size the server and the
+    // picture-reading model take comfortably, as a data address.
+    async function pictureAddress(file) {
+      const bmp = await createImageBitmap(file);
+      let edge = 1400;
+      for (;;) {
+        const scale = Math.min(1, edge / Math.max(bmp.width, bmp.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(bmp.width * scale);
+        cv.height = Math.round(bmp.height * scale);
+        const ctx = cv.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        const url = cv.toDataURL('image/jpeg', 0.85);
+        if (url.length < 1_100_000 || edge < 500) return url;
+        edge = Math.round(edge * 0.8);
+      }
+    }
+
+    async function wSend() {
+      if (wBusy) return;
+      const text = $('#wText').value.trim();
+      if (!text && !wAttach) return;
+      try {
+        if (!wChat) {
+          const { chatId } = await call('admin/writer', { body: {} });
+          wChat = { id: chatId, title: '', messages: [] };
+        }
+      } catch (e) {
+        wNotice = { text: e.message };
+        renderChat();
+        return;
+      }
+      const payload = { text, ...(wAttach || {}) };
+      delete payload.note;
+      wChat.messages.push({ role: 'user', content: text, localImage: wAttach?.image || '', doc_name: wAttach?.docName || '' });
+      $('#wText').value = '';
+      wAttach = null;
+      wNotice = null;
+      renderAttachment();
+      await wStream(payload, false);
+    }
+
+    // Send (or, with resume, rejoin) and show the answer as it is written.
+    async function wStream(payload, resume) {
+      if (wBusy || !wChat) return;
+      const chat = wChat;
+      wBusy = true;
+      $('#wSend').disabled = true;
+      const waiting = payload?.image ? 'Looking at the picture, then writing…' : 'Writing…';
+      let sent = resume;
+      let raw = '';
+      let note = '';
+      let fails = 0;
+      const show = () => {
+        if (wChat !== chat) return;
+        let t = raw.replace(new RegExp(W_END, 'g'), '');
+        const cut = t.lastIndexOf(W_RESTART);
+        if (cut >= 0) t = t.slice(cut + 1);
+        const n = t.indexOf(W_NOTE);
+        renderChat({ text: n >= 0 ? t.slice(0, n) : t, waiting });
+      };
+      show();
+      for (;;) {
+        const ctl = new AbortController();
+        wCtl = ctl;
+        try {
+          const r = sent
+            ? await fetch(`${API}admin/writer/${chat.id}/watch`, { signal: ctl.signal })
+            : await fetch(`${API}admin/writer/${chat.id}/send`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload || {}), signal: ctl.signal });
+          sent = true;
+          if (r.status === 401) { location.reload(); return; }
+          if (r.status === 204) break; // nothing being written now: read what was kept
+          if (!r.ok) {
+            note = (await r.json().catch(() => ({}))).error || `That did not work (${r.status}).`;
+            if (r.status === 409) note = 'The last answer is still being written. Wait a moment, then send again.';
+            break;
+          }
+          raw = '';
+          const rd = r.body.getReader();
+          const dec = new TextDecoder();
+          for (;;) {
+            const { value, done } = await rd.read();
+            if (done) break;
+            raw += dec.decode(value, { stream: true });
+            show();
+          }
+          if (raw.includes(W_END) || raw.includes(W_NOTE)) break;
+        } catch (e) {
+          if (e.name !== 'AbortError' && e.name !== 'TypeError') { note = e.message; break; }
+        }
+        if (ctl.deliberate) continue;
+        if (document.hidden) {
+          await new Promise((res) => {
+            const back = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', back); res(); } };
+            document.addEventListener('visibilitychange', back);
+          });
+          continue;
+        }
+        if (++fails > 3) { note = 'The connection to the server broke. The answer may still arrive: open this conversation again in a minute.'; break; }
+        await new Promise((res) => setTimeout(res, 800 * fails));
+      }
+      wBusy = false;
+      wCtl = null;
+      $('#wSend').disabled = false;
+      const n = raw.lastIndexOf(W_NOTE);
+      if (n >= 0) note = raw.slice(n + 1).replace(new RegExp(W_END, 'g'), '').trim();
+      // Show what the server actually kept, and whether anything is still unanswered.
+      try {
+        const { chats } = await call('admin/writer');
+        wChats = chats;
+        if (wChat === chat) await openChat(chat.id, false);
+      } catch { /* keep what is on screen */ }
+      if (wChat?.id === chat.id) {
+        const unanswered = wChat.messages.at(-1)?.role === 'user';
+        if (note || unanswered) wNotice = { text: note || 'This message has no answer yet.', retry: unanswered };
+        renderChat();
+      }
     }
 
     // =====================================================================

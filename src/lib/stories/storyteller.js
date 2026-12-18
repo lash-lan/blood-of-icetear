@@ -5,6 +5,7 @@
 //   /start  save the player's line, begin the reply, and stream it back
 //   /watch  stream the reply being written, from its first word, or answer
 //           204 if nothing is being written (the app then reads what was saved)
+//   /write  the same as /start, for a writing-room conversation (writer.js)
 //
 // The reply itself is written from an "alarm", which Cloudflare runs to the
 // end (up to 15 minutes) even if nobody is watching, and runs again if its
@@ -14,6 +15,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { db, ensure } from './db.js';
 import { foldIfNeeded } from './prompt.js';
 import { writeReply, NOTE, END } from './reply.js';
+import { writeAnswer } from './writer.js';
 
 // A reply still marked as being written after this long has failed somehow.
 // It stops blocking new lines.
@@ -30,6 +32,7 @@ export class Storyteller extends DurableObject {
   async fetch(request) {
     const { pathname } = new URL(request.url);
     if (pathname === '/start' && request.method === 'POST') return this.start(await request.json());
+    if (pathname === '/write' && request.method === 'POST') return this.write(await request.json());
     if (pathname === '/watch') return this.watch();
     return new Response('Unknown request.', { status: 404 });
   }
@@ -63,6 +66,36 @@ export class Storyteller extends DurableObject {
     } catch (e) {
       await storage.delete('job');
       return Response.json({ error: `Your line could not be saved: ${e?.message || e}` }, { status: 500 });
+    }
+    return this.listen(this.liveFor(job));
+  }
+
+  // The writing room uses the same machinery, one worker per conversation.
+  async write({ chatId, text, image = '', docName = '', docText = '' }) {
+    const storage = this.ctx.storage;
+    const old = await storage.get('job');
+    if (old && Date.now() - old.created < STALE_MS) {
+      return Response.json({ error: 'Still finishing the last answer.' }, { status: 409 });
+    }
+    const job = { kind: 'writer', id: crypto.randomUUID(), chatId, created: Date.now(), afterId: 0 };
+    await storage.put('job', job);
+    try {
+      await ensure();
+      const d = db();
+      if (text || image || docText) {
+        await d.prepare("INSERT INTO st_writer_msgs (chat_id, role, content, image, doc_name, doc_text, created) VALUES (?1, 'user', ?2, ?3, ?4, ?5, ?6)")
+          .bind(chatId, text, image, docName, docText, Date.now()).run();
+        const title = (text || (image ? 'A picture' : `About ${docName}`)).replace(/\s+/g, ' ').slice(0, 70);
+        await d.prepare("UPDATE st_writer_chats SET updated = ?2, title = CASE WHEN title = '' THEN ?3 ELSE title END WHERE id = ?1")
+          .bind(chatId, Date.now(), title).run();
+      }
+      const top = await d.prepare('SELECT MAX(id) AS id FROM st_writer_msgs WHERE chat_id = ?1').bind(chatId).first();
+      job.afterId = top?.id ?? 0;
+      await storage.put('job', job);
+      await storage.setAlarm(Date.now());
+    } catch (e) {
+      await storage.delete('job');
+      return Response.json({ error: `Your message could not be saved: ${e?.message || e}` }, { status: 500 });
     }
     return this.listen(this.liveFor(job));
   }
@@ -110,9 +143,13 @@ export class Storyteller extends DurableObject {
     try {
       await ensure();
       // If this is a rerun and the reply was saved the first time, do not write a second one.
-      const saved = await db().prepare("SELECT id FROM st_messages WHERE session_id = ?1 AND role = 'assistant' AND id > ?2 LIMIT 1")
-        .bind(job.sessionId, job.afterId).first();
-      if (!saved) after = await writeReply(job, (piece) => this.emit(live, piece));
+      const writer = job.kind === 'writer';
+      const saved = await db().prepare(writer
+        ? "SELECT id FROM st_writer_msgs WHERE chat_id = ?1 AND role = 'assistant' AND id > ?2 LIMIT 1"
+        : "SELECT id FROM st_messages WHERE session_id = ?1 AND role = 'assistant' AND id > ?2 LIMIT 1")
+        .bind(writer ? job.chatId : job.sessionId, job.afterId).first();
+      if (!saved && writer) await writeAnswer(job, (piece) => this.emit(live, piece));
+      else if (!saved) after = await writeReply(job, (piece) => this.emit(live, piece));
       // Free the adventure for the next line before telling the phone, which
       // may send one straight away.
       await storage.delete('job');

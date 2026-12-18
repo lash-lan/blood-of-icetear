@@ -42,7 +42,7 @@ export function sheetText(sheet, background) {
 }
 
 /** The lore that matters this turn, preferring what is linked to the character. */
-async function relevantLore(characterId, recentText, settings) {
+export async function relevantLore(characterId, recentText, settings) {
   const d = db();
   const q = ftsQuery(recentText, 30);
   const picked = new Map();

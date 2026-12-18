@@ -17,6 +17,7 @@
 //   st_messages    every line of every adventure
 //   st_settings    which models to use and how long replies should be
 //   st_usage       every call to OpenRouter, with its model and cost
+//   st_writer_chats, st_writer_msgs  the writing room's conversations
 
 import { env } from 'cloudflare:workers';
 import { RULE_DEFAULTS } from './rules.js';
@@ -148,6 +149,28 @@ const SCHEMA = [
     cost REAL
   )`,
   `CREATE INDEX IF NOT EXISTS st_usage_at ON st_usage (at)`,
+  // The writing room: conversations with the storyteller model, out of the
+  // role play, for help writing stories, characters and lore.
+  `CREATE TABLE IF NOT EXISTS st_writer_chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL DEFAULT '',
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+  )`,
+  // A message can carry a picture (image, as a data address) with what the
+  // picture-reading model saw in it (seen), and a document's text (doc_name, doc_text).
+  `CREATE TABLE IF NOT EXISTS st_writer_msgs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    image TEXT NOT NULL DEFAULT '',
+    seen TEXT NOT NULL DEFAULT '',
+    doc_name TEXT NOT NULL DEFAULT '',
+    doc_text TEXT NOT NULL DEFAULT '',
+    created INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_writer_msgs_chat ON st_writer_msgs (chat_id, id)`,
 ];
 
 let ready = false;
