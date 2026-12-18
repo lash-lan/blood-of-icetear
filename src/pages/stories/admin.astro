@@ -964,6 +964,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
     // =====================================================================
     const SETTINGS = [
       ['rpModel', 'Storyteller model', 'The uncensored model that writes every reply.'],
+      ['backupModels', 'Backup storyteller models', 'Used automatically, in this order, when the storyteller model is busy or down. Up to two, separated by a comma. Leave empty for no backups.'],
       ['extractModel', 'Document reader model', 'Reads documents and writes character files. Needs to be good at careful, structured work.'],
       ['visionModel', 'Picture model', 'Looks at uploaded pictures. Must be able to see images.'],
       ['temperature', 'Creativity, 0 to 2', 'Higher is wilder and less predictable. 0.85 is a good middle.'],
@@ -978,12 +979,12 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
     async function loadSettings() {
       const { settings } = await call('admin/settings');
       $('#settingsForm').innerHTML = SETTINGS.map(([k, label, help]) => `
-        <div class="${k.endsWith('Model') || k === 'checker' || k === 'interpreter' ? 'full' : ''}"><label>${label}</label>${k === 'checker' || k === 'interpreter'
+        <div class="${/Models?$/.test(k) || k === 'checker' || k === 'interpreter' ? 'full' : ''}"><label>${label}</label>${k === 'checker' || k === 'interpreter'
           ? `<select data-s="${k}"><option value="1" ${Number(settings[k]) ? 'selected' : ''}>On</option><option value="0" ${Number(settings[k]) ? '' : 'selected'}>Off</option></select>`
           : `<input data-s="${k}" value="${esc(settings[k])}" />`}<small class="muted">${help}</small></div>`).join('');
       $('#saveSettings').onclick = async () => {
         const patch = {};
-        $$('[data-s]').forEach((i) => (patch[i.dataset.s] = i.dataset.s.endsWith('Model') ? i.value.trim() : Number(i.value)));
+        $$('[data-s]').forEach((i) => (patch[i.dataset.s] = /Models?$/.test(i.dataset.s) ? i.value.trim() : Number(i.value)));
         await call('admin/settings', { body: patch });
         $('#settingsMsg').textContent = 'Saved.';
         setTimeout(() => ($('#settingsMsg').textContent = ''), 2500);
@@ -1076,6 +1077,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       const s = u.models || {};
       $('#usageModels').innerHTML = `<dl class="kv">
           <dt>Storyteller</dt><dd class="mono">${esc(s.rpModel)}</dd>
+          <dt>Backups</dt><dd class="mono">${esc(s.backupModels || 'none')}</dd>
           <dt>Document reader</dt><dd class="mono">${esc(s.extractModel)}</dd>
           <dt>Picture model</dt><dd class="mono">${esc(s.visionModel)}</dd>
           <dt>Reply length</dt><dd>about ${esc(s.replyWords)} words</dd>

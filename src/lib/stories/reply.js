@@ -94,7 +94,7 @@ export async function writeReply({ sessionId, begin }, emit) {
     let last;
     for (let i = 0; i < TRIES; i++) {
       if (i) await new Promise((r) => setTimeout(r, 700 * i));
-      try { return await askStream(settings.rpModel, messages, { maxTokens: settings.replyTokens, temperature: settings.temperature }); } catch (e) { last = e; }
+      try { return await askStream(settings.rpModel, messages, { maxTokens: settings.replyTokens, temperature: settings.temperature, backups: settings.backupModels }); } catch (e) { last = e; }
     }
     throw last;
   };

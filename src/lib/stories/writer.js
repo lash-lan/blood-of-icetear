@@ -136,7 +136,7 @@ export async function writeAnswer({ chatId }, emit) {
       }
       let res;
       try {
-        res = await askStream(settings.rpModel, messages, { maxTokens: ANSWER_TOKENS, temperature: 0.9 });
+        res = await askStream(settings.rpModel, messages, { maxTokens: ANSWER_TOKENS, temperature: 0.9, backups: settings.backupModels });
       } catch (e) {
         note = `The model's server did not answer: ${e?.message || e}`;
         continue;

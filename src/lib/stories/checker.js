@@ -106,7 +106,7 @@ export async function checkerNotes({ session, settings, vars }) {
         `ONCE MORE, ${vars.player.toUpperCase()}'S NEWEST LINE, WHICH THE NEXT REPLY ANSWERS\n${newest || '(nothing new: the story simply continues)'}`,
         'Write the notes now.',
       ].filter(Boolean).join('\n\n') },
-    ], { maxTokens: 400, temperature: 0.2, purpose: 'Story checker', timeoutMs: 20000 });
+    ], { maxTokens: 400, temperature: 0.2, purpose: 'Story checker', timeoutMs: 20000, backups: settings.backupModels });
     notes = text.trim().slice(0, 1800);
   } catch { /* no notes this time */ }
 
@@ -145,7 +145,7 @@ export async function interpretLine({ session, settings, vars }) {
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
         'Write the reading now.',
       ].filter(Boolean).join('\n\n') },
-    ], { maxTokens: 460, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000 });
+    ], { maxTokens: 460, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000, backups: settings.backupModels });
     let out = text.trim().slice(0, 1900);
     // The interpreter only names the tone. What follows from it is fixed here,
     // so a careless reading cannot invent a punishment.

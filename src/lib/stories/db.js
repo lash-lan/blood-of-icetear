@@ -186,6 +186,10 @@ export async function ensure() {
 export const DEFAULT_SETTINGS = {
   // The storyteller. Asked for by name.
   rpModel: 'thedrummer/cydonia-24b-v4.1',
+  // Used instead, in this order, when the storyteller is busy or down. Cydonia
+  // has a single provider, which turns requests away now and then. Skyfall is
+  // by the same maker, Mistral Nemo has several providers.
+  backupModels: 'thedrummer/skyfall-36b-v2, mistralai/mistral-nemo',
   // Reads documents and pictures and builds the character files. Cydonia can
   // neither see pictures nor reliably answer in strict JSON, so this is a
   // different model, and it can be changed in the admin settings.

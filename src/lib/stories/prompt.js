@@ -117,7 +117,7 @@ async function summarize(settings, session, transcript) {
   const { text } = await askText(settings.rpModel, [
     { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, wounds, items gained or lost, relationships changed, and where everyone is now. For every event, say who was there. Say plainly when something happened in private between the player and one person, and when it was public, so it is clear who knows what. Keep every name. Keep the story under 700 words. Then, on a new line, write the heading PEOPLE and list everyone met besides the player, one line each: their name, who they are, and their personality in a few words, so they stay the same person. Write nothing but the summary and the list.' },
     { role: 'user', content: `THE SUMMARY SO FAR\n${session.summary || '(the story has just begun)'}\n\nWHAT HAPPENED SINCE\n${transcript}` },
-  ], { maxTokens: 1800, temperature: 0.3, purpose: 'Story summaries', timeoutMs: 60000 });
+  ], { maxTokens: 1800, temperature: 0.3, purpose: 'Story summaries', timeoutMs: 60000, backups: settings.backupModels });
   return text.trim();
 }
 

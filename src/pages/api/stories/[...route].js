@@ -521,6 +521,7 @@ async function admin(method, b, c, e, { request, url, d }) {
       const x = await body(request);
       const patch = {};
       for (const k of ['rpModel', 'extractModel', 'visionModel']) if (x[k]) patch[k] = s(x[k], 120);
+      if (typeof x.backupModels === 'string') patch.backupModels = s(x.backupModels, 300);
       for (const [k, lo, hi] of [['temperature', 0, 2], ['replyTokens', 100, 4000], ['replyWords', 40, 1000], ['loreEntries', 0, 40], ['loreExcerpts', 0, 10], ['checker', 0, 1], ['interpreter', 0, 1]]) {
         if (x[k] !== undefined && x[k] !== '') patch[k] = Math.min(hi, Math.max(lo, Number(x[k]) || 0));
       }
