@@ -19,6 +19,7 @@ import { RULE_DEFAULTS, fillRules } from './rules.js';
 import { checkerNotes, interpretLine, knownScene } from './checker.js';
 import { freshNames } from './variety.js';
 import { settleSkip, skipNote } from './time.js';
+import { eventIn, eventNote, asTold } from './events.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -149,6 +150,8 @@ export async function buildMessages({ session, character, player, settings, begi
   // Whether the player's line jumps ahead in time ("a month passes").
   const newestLine = !begin && recent.at(-1)?.role === 'user' ? recent.at(-1).content : '';
   const skip = newestLine ? (reading.skip || settleSkip(newestLine)) : null;
+  // Whether it tells of something happening ("she beat me up because she is angry").
+  const event = newestLine ? (reading.event ?? eventIn(newestLine, [name])) : null;
 
   // The lore for this turn, looked up from the latest lines and from whoever
   // the player is dealing with right now.
@@ -198,9 +201,12 @@ export async function buildMessages({ session, character, player, settings, begi
   // line, so the most important ones ride along with it every turn. Only the
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
-  if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. What it lists as narrated is the player telling the story: it has happened, so carry on from it, but nobody heard it said and nobody answers it as if it were speech. What it lists as thoughts stays inside ${you}'s head: nobody hears it, knows it or reacts to it. ${skip && !reading.dealingWith ? '' : `${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.`}\n${reading.text}]`;
+  if (event) last.content = asTold(last.content, { player: you, saidAloud: reading.saidAloud });
+  if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. What it lists as narrated is the player telling the story: it is true and it really happens, so show it and carry on from it, but nobody heard it said and nobody answers it as if it were speech. What it lists as thoughts stays inside ${you}'s head: nobody hears it, knows it or reacts to it. ${(skip || event) && !reading.dealingWith ? '' : `${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.`}\n${reading.text}]`;
   if (scene) last.content += `\n\n[THE SCENE RIGHT NOW, private, never mention or describe it in the reply. This reply happens here, with these people. Do not move to another place and do not bring in anyone who is not here, unless ${you}'s line does it.\n${scene}\n${reading.dealingWith || 'Everyone here'} knows only what they saw or heard themselves, what was public, or what they were told. Anything ${you} said or did in private with someone else is unknown to them.]`;
-  const notes = await notesP;
+  let notes = await notesP;
+  // The checker sometimes still asks for an answer to a line nobody said.
+  if (event) notes = notes.replace(/^([\s*_#-]*ANSWER THIS[\s*_]*:).*$/im, (_, head) => `${head} first show what the line tells of happening, from start to finish, and then what comes after it.`);
   if (notes) last.content += '\n\n[' + notes + ']';
   // Names ready for anyone new, so nobody stays "the elf", and the storyteller
   // does not keep reaching for the same few names.
@@ -214,5 +220,7 @@ export async function buildMessages({ session, character, player, settings, begi
   // After a jump in time, its instructions come last of all: they overrule the
   // rules about staying put, which would otherwise freeze everyone in place.
   if (skip) last.content += `\n\n[${skipNote(skip, { player: you, character: name, open: reading.open ?? true })}]`;
-  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text, scene, skip };
+  // What the player says happens is played out first, before anything else.
+  if (event) last.content += `\n\n[${eventNote(event, { player: you, dealingWith: reading.dealingWith, skip })}]`;
+  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text, scene, skip, event };
 }

@@ -14,6 +14,7 @@ import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
 import { wornWords, weaponFidgets, namedSubjects } from './variety.js';
 import { timeSkip, settleSkip, inWords, healing, clockLine, clockIn, clockDays } from './time.js';
+import { eventIn, settleEvent, tellEvent, namesIn } from './events.js';
 
 const REPLIES = 5;
 
@@ -100,6 +101,11 @@ export async function checkerNotes({ session, settings, vars }) {
   const jump = skip?.certain
     ? `THE NEWEST LINE JUMPS AHEAD IN TIME BY ${inWords(skip.days).toUpperCase()}. That is the player telling the story, not speech. Describe where things stand after that time: the earlier exchange is over, nobody is still standing where they were, and ${healing(skip.days)}. What comes next is a new moment after that time.`
     : '';
+  // Something the line says happens ("she beat me up"): it is told, not said.
+  const event = newest ? eventIn(newest, [vars.character, ...namesIn(transcript)]) : null;
+  const telling = event
+    ? `IN THE NEWEST LINE THE PLAYER TELLS WHAT HAPPENS: "${event.text}". That is the player telling the story, not speech and not a thought. Nobody heard it said. It is true, and the next reply shows it happening from start to finish before anything else.`
+    : '';
   let notes = '';
   try {
     const { text } = await askText(settings.rpModel, [
@@ -111,6 +117,7 @@ export async function checkerNotes({ session, settings, vars }) {
         `THE MOST RECENT REPLIES, OLDEST FIRST\n${transcript}`,
         `ONCE MORE, ${vars.player.toUpperCase()}'S NEWEST LINE, WHICH THE NEXT REPLY ANSWERS\n${newest || '(nothing new: the story simply continues)'}`,
         jump,
+        telling,
         'Write the notes now.',
       ].filter(Boolean).join('\n\n') },
     ], { maxTokens: 400, temperature: 0.2, purpose: 'Story checker', timeoutMs: 20000, backups: settings.backupModels });
@@ -137,12 +144,15 @@ export async function interpretLine({ session, settings, vars }) {
     .bind(session.id).all();
   results.reverse();
   const newest = results.at(-1);
-  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id), skip: null };
+  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id), skip: null, event: null };
   const known = await knownScene(session.id, newest.id);
   const earlier = results.slice(0, -1);
   const latest = earlier.at(-1)?.role === 'assistant' ? earlier.pop().content : '';
   const own = timeSkip(newest.content);
   const before = earlier.map((m) => `${m.role === 'user' ? vars.player.toUpperCase() : 'STORY'}: ${m.content}`).join('\n\n');
+  // Something the line says happens to the player ("she beat me up").
+  const names = [...new Set([vars.character, ...namesIn([known, before, latest].join('\n'))])];
+  const ownEvent = eventIn(newest.content, names);
   try {
     const { text } = await askText(settings.rpModel, [
       { role: 'system', content: fillRules(String(settings.rulesInterpreter ?? '').trim() || RULE_DEFAULTS.rulesInterpreter, vars) },
@@ -152,6 +162,7 @@ export async function interpretLine({ session, settings, vars }) {
         latest ? `THE LATEST STORY REPLY (it may have moved the scene or brought people in)\n${latest.slice(-3000)}` : '',
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
         own?.certain ? `In this line, "${own.phrase}" is the author moving the story ahead in time. It goes under NARRATED and TIME PASSED, never under SAID ALOUD.` : '',
+        ownEvent ? `In this line, "${ownEvent.text}" is the author telling what happens in the story. It goes under NARRATED, never under SAID ALOUD or THOUGHTS.` : '',
         'Write the reading now.',
       ].filter(Boolean).join('\n\n') },
     ], { maxTokens: 500, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000, backups: settings.backupModels });
@@ -163,6 +174,9 @@ export async function interpretLine({ session, settings, vars }) {
       : `TONE: ${t.toLowerCase()}. Nobody hits ${vars.player} for this line.`));
     let dealingWith = heading(out, 'DEALING WITH').replace(/[."]/g, '').replace(/\(.*?\)/g, '').trim().slice(0, 80);
     if (/^(no ?one|nobody|none|nothing|n\/a|alone|unknown)\b/i.test(dealingWith)) dealingWith = '';
+    // Someone named as doing it is here, and is who the player is dealing with.
+    const doer = ownEvent && await fullName(ownEvent.who, names);
+    if (doer) dealingWith = doer;
     const place = heading(out, 'WHERE').slice(0, 200);
     let present = heading(out, 'WHO IS HERE').slice(0, 300);
     // Whoever the player is dealing with is, by definition, here.
@@ -170,6 +184,9 @@ export async function interpretLine({ session, settings, vars }) {
     if (first && first.length > 2 && !present.toLowerCase().includes(first.toLowerCase())) present = present ? `${present.replace(/[.\s]+$/, '')}, ${dealingWith}` : dealingWith;
     // Does the line jump ahead in time? Then the old moment is over.
     const skip = settleSkip(newest.content, heading(out, 'TIME PASSED'), heading(out, 'SAID ALOUD'));
+    // Does the line tell of something happening? Then the reply shows it first.
+    const event = settleEvent(newest.content, ownEvent, heading(out, 'NARRATED'), heading(out, 'SAID ALOUD'), skip);
+    if (event) out = tellEvent(out, event, vars.player);
     if (skip) {
       out = unsay(out, skip.phrase);
       const nothing = (k) => /^["'\s]*(?:nothing|none|n\/a)?["'.\s]*$/i.test(heading(out, k));
@@ -186,23 +203,35 @@ export async function interpretLine({ session, settings, vars }) {
       await saveScene(session.id, newest.id, known, record);
       // The stale place and people are not repeated in the reading.
       out = out.split('\n').filter((l) => !/^[\s*_#-]*(?:WHERE|WHO IS HERE|DEALING WITH)[\s*_]*:/i.test(l)).join('\n');
-      return { text: out, dealingWith, scene, skip, open };
+      return { text: out, dealingWith, scene, skip, open, event, saidAloud: !nothing('SAID ALOUD') };
     }
     let scene = known;
     if (place || dealingWith) {
       scene = [clockIn(known), sceneText(place, present, dealingWith)].filter(Boolean).join('\n');
       await saveScene(session.id, newest.id, known, scene);
     }
-    return { text: out, dealingWith, scene, skip: null };
+    const saidAloud = !/^["'\s]*(?:nothing|none|n\/a)?["'.\s]*$/i.test(heading(out, 'SAID ALOUD'));
+    return { text: out, dealingWith, scene, skip: null, event, saidAloud };
   } catch {
-    // No reading this time. A plain jump in time is still honoured.
+    // No reading this time. A plain jump in time or event is still honoured.
     const skip = settleSkip(newest.content);
-    if (!skip) return { text: '', dealingWith: '', scene: known, skip: null };
+    if (!skip) return { text: '', dealingWith: '', scene: known, skip: null, event: ownEvent };
     const when = await clockAfter(session.id, newest.id, known, skip);
     const scene = `${when}\nWHERE: somewhere new since the jump in time: take it from the latest story reply`;
     await saveScene(session.id, newest.id, known, scene);
-    return { text: '', dealingWith: '', scene: when, skip, open: newest.content.length - skip.phrase.length < 25 };
+    return { text: '', dealingWith: '', scene: when, skip, open: newest.content.length - skip.phrase.length < 25, event: ownEvent };
   }
+}
+
+/** The full name of whoever a line names ("hannarial"), or '' for "she" or "two guards". */
+async function fullName(who, names) {
+  const w = String(who || '').trim().toLowerCase();
+  if (w.length < 3 || /^(?:she|he|they|the|a|an|one|two|three|someone|somebody|everyone|everybody|another|her|his|their)\b/.test(w)) return '';
+  const known = names.find((n) => n.toLowerCase().split(/\s+/).some((x) => x === w) || n.toLowerCase() === w);
+  if (known) return known;
+  const row = await db().prepare("SELECT name FROM st_lore WHERE kind = 'character' AND (name LIKE ?1 OR name LIKE ?2) ORDER BY length(name) LIMIT 1")
+    .bind(w, `${w} %`).first().catch(() => null);
+  return row?.name || (/^[A-Z]/.test(who) ? String(who).trim() : '');
 }
 
 async function saveScene(sessionId, upto, before, scene) {
