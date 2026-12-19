@@ -18,6 +18,7 @@ import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
 import { checkerNotes, interpretLine, knownScene } from './checker.js';
 import { freshNames } from './variety.js';
+import { settleSkip, skipNote } from './time.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -115,7 +116,7 @@ export async function foldIfNeeded(session, settings) {
 
 async function summarize(settings, session, transcript) {
   const { text } = await askText(settings.rpModel, [
-    { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, wounds, items gained or lost, relationships changed, and where everyone is now. For every event, say who was there. Say plainly when something happened in private between the player and one person, and when it was public, so it is clear who knows what. Keep every name. Keep the story under 700 words. Then, on a new line, write the heading PEOPLE and list everyone met besides the player, one line each: their name, who they are, and their personality in a few words, so they stay the same person. Write nothing but the summary and the list.' },
+    { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, wounds, items gained or lost, relationships changed, and where everyone is now. For every event, say who was there. Say plainly when something happened in private between the player and one person, and when it was public, so it is clear who knows what. When time passes (a night, a week, a month), say how much, so it stays clear how long ago things happened. Keep every name. Keep the story under 700 words. Then, on a new line, write the heading PEOPLE and list everyone met besides the player, one line each: their name, who they are, and their personality in a few words, so they stay the same person. Write nothing but the summary and the list.' },
     { role: 'user', content: `THE SUMMARY SO FAR\n${session.summary || '(the story has just begun)'}\n\nWHAT HAPPENED SINCE\n${transcript}` },
   ], { maxTokens: 1800, temperature: 0.3, purpose: 'Story summaries', timeoutMs: 60000, backups: settings.backupModels });
   return text.trim();
@@ -145,6 +146,9 @@ export async function buildMessages({ session, character, player, settings, begi
   const reading = settings.interpreter && !begin ? await interpretLine({ session, settings, vars }).catch(() => ({ text: '', dealingWith: '', scene: '' })) : { text: '', dealingWith: '', scene: '' };
   // Where the adventure is right now, as the interpreter recorded it.
   const scene = begin ? '' : (reading.scene || await knownScene(session.id));
+  // Whether the player's line jumps ahead in time ("a month passes").
+  const newestLine = !begin && recent.at(-1)?.role === 'user' ? recent.at(-1).content : '';
+  const skip = newestLine ? (reading.skip || settleSkip(newestLine)) : null;
 
   // The lore for this turn, looked up from the latest lines and from whoever
   // the player is dealing with right now.
@@ -194,7 +198,7 @@ export async function buildMessages({ session, character, player, settings, begi
   // line, so the most important ones ride along with it every turn. Only the
   // copy sent to the model carries this; the saved conversation does not.
   const last = messages[messages.length - 1];
-  if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. What it lists as narrated is the player telling the story: it has happened, so carry on from it, but nobody heard it said and nobody answers it as if it were speech. What it lists as thoughts stays inside ${you}'s head: nobody hears it, knows it or reacts to it. ${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.\n${reading.text}]`;
+  if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. What it lists as narrated is the player telling the story: it has happened, so carry on from it, but nobody heard it said and nobody answers it as if it were speech. What it lists as thoughts stays inside ${you}'s head: nobody hears it, knows it or reacts to it. ${skip && !reading.dealingWith ? '' : `${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.`}\n${reading.text}]`;
   if (scene) last.content += `\n\n[THE SCENE RIGHT NOW, private, never mention or describe it in the reply. This reply happens here, with these people. Do not move to another place and do not bring in anyone who is not here, unless ${you}'s line does it.\n${scene}\n${reading.dealingWith || 'Everyone here'} knows only what they saw or heard themselves, what was public, or what they were told. Anything ${you} said or did in private with someone else is unknown to them.]`;
   const notes = await notesP;
   if (notes) last.content += '\n\n[' + notes + ']';
@@ -207,5 +211,8 @@ export async function buildMessages({ session, character, player, settings, begi
   if (begin) last.content = last.content.replace(/\)\s*$/, ` If the character who meets ${you} is not someone from the character file, give them one of these names: ${names}.)`);
   else last.content += `\n\n[FRESH NAMES. If someone who has not been in the story before speaks or acts in this reply, give them one of these names, and give them a sharp, cruel personality of their own: ${names}. Do not bring anyone in just to use a name.]`;
   last.content += '\n\n[' + rule('rulesReminder') + (isHuman ? ` ${you} is human: follow the rules for human players.` : '') + ']';
-  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text, scene };
+  // After a jump in time, its instructions come last of all: they overrule the
+  // rules about staying put, which would otherwise freeze everyone in place.
+  if (skip) last.content += `\n\n[${skipNote(skip, { player: you, character: name, open: reading.open ?? true })}]`;
+  return { messages, loreUsed: lore.map((r) => r.name), notes, reading: reading.text, scene, skip };
 }

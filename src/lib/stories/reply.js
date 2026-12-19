@@ -49,7 +49,7 @@ function cleanReply(text) {
 // The interpreter's and checker's notes, and the rules reminder, ride along
 // with the player's line. If the storyteller ever copies them back, cut them out.
 function stripNotes(text) {
-  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|FRESH NAMES|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
+  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|FRESH NAMES|TIME HAS PASSED|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
 }
 
 // If the reply was cut off by the length limit, end it at its last complete
@@ -81,7 +81,8 @@ export async function writeReply({ sessionId, begin }, emit) {
   const settings = await getSettings();
 
   const count = await d.prepare('SELECT COUNT(*) AS n FROM st_messages WHERE session_id = ?1').bind(session.id).first();
-  const { messages, notes, reading, scene } = await buildMessages({ session, character, player, settings, begin: begin || count.n === 0 });
+  const { messages, notes, reading, scene, skip } = await buildMessages({ session, character, player, settings, begin: begin || count.n === 0 });
+  if (import.meta.env.DEV && skip) console.log(`\n--- TIME SKIP --- ${skip.phrase} (${skip.days} days)`);
   if (import.meta.env.DEV && scene) console.log(`\n--- SCENE ---\n${scene}\n-------------`);
   // On the local preview only, show the interpreter's reading and the checker's notes in the server log.
   if (import.meta.env.DEV && reading) console.log(`\n--- INTERPRETER ---\n${reading}\n---------------------`);

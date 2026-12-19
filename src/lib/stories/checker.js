@@ -13,6 +13,7 @@ import { db } from './db.js';
 import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
 import { wornWords, weaponFidgets, namedSubjects } from './variety.js';
+import { timeSkip, settleSkip, inWords, healing, clockLine, clockIn, clockDays } from './time.js';
 
 const REPLIES = 5;
 
@@ -94,6 +95,11 @@ export async function checkerNotes({ session, settings, vars }) {
   const dwelling = dwelt.length
     ? `${dwelt.join(' and ')} came up in the recent replies. Leave ${dwelt.length > 1 ? 'them' : 'it'} out of this reply completely: nobody mentions ${dwelt.length > 1 ? 'them' : 'it'}, the fire or the war, and the talk turns to something else.`
     : '';
+  // A jump in time ("a week passes"): the notes must describe things after it.
+  const skip = newest ? timeSkip(newest) : null;
+  const jump = skip?.certain
+    ? `THE NEWEST LINE JUMPS AHEAD IN TIME BY ${inWords(skip.days).toUpperCase()}. That is the player telling the story, not speech. Describe where things stand after that time: the earlier exchange is over, nobody is still standing where they were, and ${healing(skip.days)}. What comes next is a new moment after that time.`
+    : '';
   let notes = '';
   try {
     const { text } = await askText(settings.rpModel, [
@@ -104,6 +110,7 @@ export async function checkerNotes({ session, settings, vars }) {
         scene ? `THE SCENE AS IT STOOD BEFORE THE NEWEST LINE\n${scene}` : '',
         `THE MOST RECENT REPLIES, OLDEST FIRST\n${transcript}`,
         `ONCE MORE, ${vars.player.toUpperCase()}'S NEWEST LINE, WHICH THE NEXT REPLY ANSWERS\n${newest || '(nothing new: the story simply continues)'}`,
+        jump,
         'Write the notes now.',
       ].filter(Boolean).join('\n\n') },
     ], { maxTokens: 400, temperature: 0.2, purpose: 'Story checker', timeoutMs: 20000, backups: settings.backupModels });
@@ -130,10 +137,11 @@ export async function interpretLine({ session, settings, vars }) {
     .bind(session.id).all();
   results.reverse();
   const newest = results.at(-1);
-  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id) };
+  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id), skip: null };
   const known = await knownScene(session.id, newest.id);
   const earlier = results.slice(0, -1);
   const latest = earlier.at(-1)?.role === 'assistant' ? earlier.pop().content : '';
+  const own = timeSkip(newest.content);
   const before = earlier.map((m) => `${m.role === 'user' ? vars.player.toUpperCase() : 'STORY'}: ${m.content}`).join('\n\n');
   try {
     const { text } = await askText(settings.rpModel, [
@@ -143,10 +151,11 @@ export async function interpretLine({ session, settings, vars }) {
         `THE CURRENT SCENE, as recorded before the latest story reply\n${known || '(not recorded yet: work it out from what happened before)'}`,
         latest ? `THE LATEST STORY REPLY (it may have moved the scene or brought people in)\n${latest.slice(-3000)}` : '',
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
+        own?.certain ? `In this line, "${own.phrase}" is the author moving the story ahead in time. It goes under NARRATED and TIME PASSED, never under SAID ALOUD.` : '',
         'Write the reading now.',
       ].filter(Boolean).join('\n\n') },
-    ], { maxTokens: 460, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000, backups: settings.backupModels });
-    let out = text.trim().slice(0, 1900);
+    ], { maxTokens: 500, temperature: 0.1, purpose: 'Reading the player', timeoutMs: 20000, backups: settings.backupModels });
+    let out = text.trim().slice(0, 2100);
     // The interpreter only names the tone. What follows from it is fixed here,
     // so a careless reading cannot invent a punishment.
     out = out.replace(/TONE:\s*\**\s*(respectful|neutral|insolent)\b[^\n]*/i, (_, t) => (t.toLowerCase() === 'insolent'
@@ -159,17 +168,77 @@ export async function interpretLine({ session, settings, vars }) {
     // Whoever the player is dealing with is, by definition, here.
     const first = dealingWith.split(/\s+/)[0];
     if (first && first.length > 2 && !present.toLowerCase().includes(first.toLowerCase())) present = present ? `${present.replace(/[.\s]+$/, '')}, ${dealingWith}` : dealingWith;
+    // Does the line jump ahead in time? Then the old moment is over.
+    const skip = settleSkip(newest.content, heading(out, 'TIME PASSED'), heading(out, 'SAID ALOUD'));
+    if (skip) {
+      out = unsay(out, skip.phrase);
+      const nothing = (k) => /^["'\s]*(?:nothing|none|n\/a)?["'.\s]*$/i.test(heading(out, k));
+      const open = nothing('SAID ALOUD') && nothing('DONE');
+      // Nobody is still standing where they were, unless the line puts them there.
+      const named = first.length > 2 && newest.content.toLowerCase().includes(first.toLowerCase());
+      if (open && !named && !/\b(?:she|her|he|him|we|us|they|them|captain)\b/i.test(newest.content)) { dealingWith = ''; present = ''; }
+      const same = samePlace(place, heading(known, 'WHERE')) || !place;
+      const when = await clockAfter(session.id, newest.id, known, skip);
+      const scene = [when, sceneText(same ? `wherever ${vars.player} would be by now${place ? ` (before the jump in time: ${place})` : ''}` : place,
+        present || 'whoever would be there by now', dealingWith)].join('\n');
+      // What is kept for the next line: the new place is settled by the reply itself.
+      const record = [when, sceneText(same ? `somewhere new since the jump in time: take it from the latest story reply` : place, present, dealingWith)].join('\n');
+      await saveScene(session.id, newest.id, known, record);
+      // The stale place and people are not repeated in the reading.
+      out = out.split('\n').filter((l) => !/^[\s*_#-]*(?:WHERE|WHO IS HERE|DEALING WITH)[\s*_]*:/i.test(l)).join('\n');
+      return { text: out, dealingWith, scene, skip, open };
+    }
     let scene = known;
     if (place || dealingWith) {
-      scene = sceneText(place, present, dealingWith);
-      await d.prepare(`INSERT INTO st_scenes (session_id, upto, prev_scene, scene, updated) VALUES (?1, ?2, ?3, ?4, ?5)
-        ON CONFLICT(session_id) DO UPDATE SET upto = excluded.upto, prev_scene = excluded.prev_scene, scene = excluded.scene, updated = excluded.updated`)
-        .bind(session.id, newest.id, known, scene, Date.now()).run().catch(() => {});
+      scene = [clockIn(known), sceneText(place, present, dealingWith)].filter(Boolean).join('\n');
+      await saveScene(session.id, newest.id, known, scene);
     }
-    return { text: out, dealingWith, scene };
+    return { text: out, dealingWith, scene, skip: null };
   } catch {
-    return { text: '', dealingWith: '', scene: known };
+    // No reading this time. A plain jump in time is still honoured.
+    const skip = settleSkip(newest.content);
+    if (!skip) return { text: '', dealingWith: '', scene: known, skip: null };
+    const when = await clockAfter(session.id, newest.id, known, skip);
+    const scene = `${when}\nWHERE: somewhere new since the jump in time: take it from the latest story reply`;
+    await saveScene(session.id, newest.id, known, scene);
+    return { text: '', dealingWith: '', scene: when, skip, open: newest.content.length - skip.phrase.length < 25 };
   }
+}
+
+async function saveScene(sessionId, upto, before, scene) {
+  await db().prepare(`INSERT INTO st_scenes (session_id, upto, prev_scene, scene, updated) VALUES (?1, ?2, ?3, ?4, ?5)
+    ON CONFLICT(session_id) DO UPDATE SET upto = excluded.upto, prev_scene = excluded.prev_scene, scene = excluded.scene, updated = excluded.updated`)
+    .bind(sessionId, upto, before, scene, Date.now()).run().catch(() => {});
+}
+
+// The story's clock after a jump in time. The first time, the jumps in the
+// player's earlier lines are added up, so adventures already under way count too.
+async function clockAfter(sessionId, lineId, known, skip) {
+  let days = clockDays(known);
+  if (!clockIn(known)) {
+    const { results } = await db().prepare("SELECT content FROM st_messages WHERE session_id = ?1 AND role = 'user' AND id < ?2")
+      .bind(sessionId, lineId).all().catch(() => ({ results: [] }));
+    days = results.map((m) => timeSkip(m.content)).filter((s) => s?.certain).reduce((n, s) => n + (s.days || 0), 0);
+  }
+  return clockLine(days + (skip.days || 0), skip);
+}
+
+/** Take a time skip out of what the interpreter listed as said aloud. */
+function unsay(text, phrase) {
+  return text.replace(/^([\s*_#-]*SAID ALOUD[\s*_]*:[\s*_]*)(.+)$/im, (all, head, said) => {
+    const at = said.toLowerCase().indexOf(phrase.toLowerCase());
+    if (at < 0) return all;
+    const rest = (said.slice(0, at) + said.slice(at + phrase.length)).replace(/^["\u201c\s.,;:]+(?=["\u201c\w])/, '"').trim();
+    return head + ((rest.match(/[a-z]+/gi) || []).length < 2 ? 'nothing' : rest);
+  });
+}
+
+/** Whether two descriptions of a place are the same place. */
+function samePlace(a, b) {
+  const words = (t) => new Set((String(t).toLowerCase().match(/[a-z]{4,}/g) || []));
+  const [x, y] = [words(a), words(b)];
+  if (!x.size || !y.size) return false;
+  return [...x].filter((w) => y.has(w)).length >= Math.min(x.size, y.size) * 0.6;
 }
 
 /** The text after one of the interpreter's headings, on its own line. */
