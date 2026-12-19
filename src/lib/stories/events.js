@@ -7,6 +7,10 @@
 // player), because the model sometimes takes such a line for speech or for a
 // private thought. Everything else is left to the interpreter's reading.
 //
+// A line can also only mention something from before ("still sore from when she
+// beat me", "the sword she gave me"). That is not happening again, so it is
+// kept apart from events and never played out a second time.
+//
 // Nothing here talks to the database or a model, so it can be tested on its own.
 
 // What people do to each other: [plain form, past form(s)]. Forms ending in
@@ -60,6 +64,43 @@ const IN_MIND = /\b(?:i|we)(?:'m|\u2019m| am)?\s+(?:[\w']+\s+){0,2}?(?:think|tho
 // Looking back on something, which is as likely to be talk as telling.
 const LOOKING_BACK = /\b(?:yesterday|last (?:night|week|month|year|time)|earlier|ago|already|the other (?:day|night))\b/i;
 
+// "after she beat me", "because she hit me", "where she kicked me", "the way she
+// taught me": what follows is something from before, not something happening now.
+const BACK_TO = new RegExp("(?:\\b(?:since|because|cause|cuz|even though|although|though|despite|now that|how|what|where|whom|which|who|that)"
+  + "|\\b(?:from|of|about|like|for|remember(?:ing)?) (?:when|the time|how|what)"
+  + "|\\bthe (?:[\\w'-]+ )?(?:way|day|night|morning|evening|week|time|moment|place|spot|reason)(?: (?:that|when|where))?)\\s+(?:(?:[a-z]+ly|just|once|all)\\s+)?$", 'i');
+const AFTER = /\b(?:ever since|after|once)\s+(?:(?:[a-z]+ly|just)\s+)?$/i;
+// "after that she ...", "because of this they ...": the story carries on.
+const ONWARD = /\b(?:after|because of|with|at|on|despite|for) (?:that|this|it|which|what)[,\s]*$|\b(?:and|but|so|then) that\s+$|,\s*where\s+$/i;
+// "the bread she gave me", "the collar they put on me", "the cell they locked me in"
+const THING = /\b(?:the|an?|my|her|his|their|our|this|that|these|those|some|any|every|all|both|no)\s+(?:[\w'-]+\s+){1,3}$/i;
+const GIVING = new Set('give hand offer send bring show teach feed tell put cut do make let leave throw take burn carve'.split(' ').flatMap((v) => [v, ...`${forms(v).one}|${forms(v).done}`.split('|')]));
+
+/** Whether a match in a sentence only looks back on something. at: where the doing word starts. */
+function looksBack(sentence, m, at) {
+  const before = sentence.slice(0, m.index + (m[0].length - m[0].trimStart().length));
+  const verb = m.groups.verb;
+  const after = sentence.slice(at + verb.length);
+  const past = !/s$/i.test(verb);
+  // "the Ranger who beat me up", but not "a Ranger who grabs me".
+  if (/\b(?:who|that|which|whom)\s+(?:(?:[a-z]+ly|just|once)\s+)?$/i.test(sentence.slice(m.index, at))) return past && !/^\W*(?:an?|some|someone|somebody|another|one of|two|three|several)\b/i.test(m[0]) ? 'who' : '';
+  if (ONWARD.test(before)) return '';
+  if (AFTER.test(before)) return 'after';
+  if (BACK_TO.test(before)) {
+    if (/\b(?:who|that|which)\s+(?:[a-z]+ly\s+)?$/i.test(before) && !past) return '';
+    return 'back';
+  }
+  // "the knife the cook gave me": the thing itself was taken for the one doing it.
+  const ofThing = /^\W*(?:the|an?|my|her|his|their|this|that|these|those) [\w'-]+\s+(?:(?:the|an?|my|her|his|their|one of the) [\w'-]+|[A-Z][\w'-]+|she|he|they)\s+$/.test(sentence.slice(m.index, at));
+  if (ofThing || (THING.test(before) && !/[,;:]\s*$/.test(before))) {
+    // Given, with nothing named after "me": the thing is what was given.
+    if (GIVING.has(verb.toLowerCase()) && /^\s+(?:to\s+)?(?:me|us)\b(?!\s+(?:an?|the|some|my|her|his|their|another|one|two|three|that|this|how|to|what|where)\b)/i.test(after)) return 'thing';
+    if (/^\s+(?:on|in|into|to|across|over|around|round|under)\s+(?:me|us|my|our)\b/i.test(after)) return 'thing';
+    if (/^\s+(?:me|us)\s+(?:in|into|to|with|at|on|against|for|from|under)\s*(?:$|[,.;!]|and\b|then\b|is\b|was\b)/i.test(after)) return 'thing';
+  }
+  return '';
+}
+
 const withoutSpeech = (t) => t.replace(/["\u201c\u201d][^"\u201c\u201d]*(?:["\u201c\u201d]|$)/g, (m) => ' '.repeat(m.length));
 const escape = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -73,10 +114,34 @@ export function namesIn(text) {
  * What the player's line says happens to their character, or null. Only finds
  * the plain cases: someone does something to "me", or "I get" something done.
  * names: people known to the story, so "hannarial hits me" works in lower case.
+ * earlier: the story so far, to tell whether "after she beat me" is news.
  * Returns { text, who, big }: the sentences that say it, who does it, and
  * whether it deserves a scene of its own.
  */
-export function eventIn(line, names = []) {
+export function eventIn(line, names = [], earlier = null) {
+  const { events, back } = scan(line, names);
+  // "After she beats me up, I crawl home" tells something new if the story has
+  // not shown it yet. Only asked when the story so far is given.
+  if (!events.length && earlier !== null) events.push(...back.filter((b) => b.how === 'after' && !shown(b.verb, earlier)).map((b) => ({ ...b, text: b.sentence })));
+  if (!events.length) return null;
+  return { text: events.map((f) => f.text).join(' '), who: events[0].who, big: events.some((f) => f.big) };
+}
+
+/** What a line only mentions from before ("from when she beat me"), or ''. */
+export function lookBackIn(line, names = []) {
+  return scan(line, names).back.map((b) => b.text).join('; ');
+}
+
+const HARM = 'beat hit punch kick slap thrash pummel batter cut stab slash slam smash knock whip lash flog cane choke strike backhand stomp hurt wound injure'.split(' ');
+/** Whether some form of a doing word (or another word for hurting someone) is already in the story. */
+function shown(verb, earlier) {
+  const same = (v) => v === verb || `${forms(v).one}|${forms(v).done}|${forms(v).ing}`.split('|').includes(verb);
+  const root = all.find(same);
+  const family = HARM.includes(root) ? HARM : [root || verb];
+  return new RegExp(`\\b(?:${family.map((v) => `${v}|${forms(v).one}|${forms(v).done}|${forms(v).ing}`).join('|')})\\b`, 'i').test(String(earlier));
+}
+
+function scan(line, names) {
   const firsts = [...new Set(names.flatMap((n) => String(n).split(/\s+/)).filter((w) => w.length > 2).map(escape))];
   const known = firsts.length ? `(?:${firsts.join('|')})` : null;
   const one = `(?:${[SOMEONE, known].filter(Boolean).join('|')})`;
@@ -94,23 +159,45 @@ export function eventIn(line, names = []) {
   // A capitalised name the story does not know yet: "Maelith shoves me aside".
   const capital = new RegExp(`(?:^|[\\s,])(?<who>[A-Z][a-z]{2,}(?: [A-Z][a-z]+)?)${GAP}(?<verb>${ONE})\\b${TO_ME}`);
 
-  const found = [];
+  const events = [];
+  const back = [];
   for (const raw of withoutSpeech(String(line || '')).split(/(?<=[.!?\n])\s*/)) {
     const sentence = raw.trim();
     if (!sentence || /\?\s*$/.test(sentence) || SPOKEN.test(sentence) || LOOKING_BACK.test(sentence)) continue;
-    let m = null;
-    for (const re of patterns) { m = sentence.match(re); if (m) break; }
-    if (!m) {
-      const c = sentence.match(capital);
-      if (c && !NOT_NAMES.has(c.groups.who.split(' ')[0].toLowerCase())) m = c;
+    // A sentence can mention something old and then tell something new, so
+    // after a look back the rest of it is searched as well.
+    for (let from = 0; from < sentence.length;) {
+      let m = null;
+      for (const re of patterns) { m = matchFrom(re, sentence, from); if (m) break; }
+      if (!m) {
+        const c = matchFrom(capital, sentence, from);
+        if (c && !NOT_NAMES.has(c.groups.who.split(' ')[0].toLowerCase())) m = c;
+      }
+      if (!m) break;
+      const verb = m.groups.verb.toLowerCase();
+      const at = m.indices.groups.verb[0];
+      const big = BIG.some((v) => { const f = forms(v); return verb === v || verb === f.ing || `${f.one}|${f.done}`.split('|').includes(verb); });
+      const how = looksBack(sentence, m, at);
+      if (how) {
+        // From the word that turns it into a look back to the end of that bit.
+        const lead = sentence.slice(0, m.index).match(/(?:\b(?:from|of|about|like|the|even|ever)\s+)?[\w'-]+\s*$/)?.[0].length ?? 0;
+        const end = m.index + m[0].length + (sentence.slice(m.index + m[0].length).match(/^(?:\s+(?!i\b|and\b|but\b|so\b|then\b)[\w'-]+){0,5}/i)?.[0].length ?? 0);
+        back.push({ text: sentence.slice(m.index - lead, end).trim(), who: (m.groups.who || '').trim(), verb, how, big, sentence: sentence.replace(/\s+/g, ' ') });
+        from = at + verb.length;
+        continue;
+      }
+      if (!IN_MIND.test(sentence.slice(0, m.index))) events.push({ text: sentence.replace(/\s+/g, ' '), who: (m.groups.who || '').trim(), big });
+      break;
     }
-    if (!m || IN_MIND.test(sentence.slice(0, m.index))) continue;
-    const verb = m.groups.verb.toLowerCase();
-    const big = BIG.some((v) => { const f = forms(v); return verb === v || verb === f.ing || `${f.one}|${f.done}`.split('|').includes(verb); });
-    found.push({ text: sentence.replace(/\s+/g, ' '), who: (m.groups.who || '').trim(), big });
   }
-  if (!found.length) return null;
-  return { text: found.map((f) => f.text).join(' '), who: found[0].who, big: found.some((f) => f.big) };
+  return { events, back };
+}
+
+/** The first match at or after a position, with the place of each named part. */
+function matchFrom(re, text, from) {
+  const g = new RegExp(re.source, `${re.flags}gd`);
+  g.lastIndex = from;
+  return g.exec(text);
 }
 
 const wordsOf = (t) => String(t || '').toLowerCase().match(/[a-z']+/g) || [];
@@ -127,11 +214,16 @@ export function overlap(text, other) {
  * listed as narrated. On a line that jumps ahead in time only the code's own
  * finding counts: the rest is already covered by the time skip's instructions.
  */
-export function settleEvent(line, own, narrated = '', spoken = '', skip = null) {
+export function settleEvent(line, own, narrated = '', spoken = '', skip = null, back = '') {
   if (own) return { ...own, text: overlap(own.text, narrated) > 0.8 && overlap(narrated, line) > 0.8 && narrated.length > own.text.length ? narrated : own.text };
   if (skip) return null;
   const told = String(narrated).replace(/^["'\s]+|["'\s]+$/g, '');
   if (!told || /^(?:nothing|none|n\/a|no\b)/i.test(told) || wordsOf(told).length < 3) return null;
+  // Not something the line only mentions from before.
+  if (back) {
+    const old = new Set(wordsOf(back));
+    if (wordsOf(told).filter((w) => !old.has(w)).length < 4 || /\b(?:still|sore|hurts?|ach(?:e|es|ing)|bruise[sd]?|wounds?|scars?)\b/i.test(told)) return null;
+  }
   // Not something the interpreter made up, or also heard as speech.
   if (overlap(told, line) < 0.6 || overlap(told, spoken) > 0.7) return null;
   return { text: told, who: '', big: false };
@@ -165,6 +257,11 @@ export function asTold(line, { player, saidAloud }) {
   return saidAloud
     ? `(The author tells what happens next in the story. Only the words ${player} says to someone are spoken: the rest is narration that nobody hears.)\n${line}`
     : `(${player} says nothing. The author tells what happens next in the story, and it is now yours to write out as a scene:)\n${line}`;
+}
+
+/** The note for a line that only mentions something from before. */
+export function backNote(back, { player }) {
+  return `OLD NEWS: in this line, "${back}" only mentions something from before. It is over and it is not happening again: do not show it, retell it or repeat any part of it. Answer what ${player} says and does now. If someone there would remark on it, that is one short remark, and then the talk goes on to something else.`;
 }
 
 /**

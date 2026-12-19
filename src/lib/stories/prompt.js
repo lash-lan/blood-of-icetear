@@ -19,7 +19,9 @@ import { RULE_DEFAULTS, fillRules } from './rules.js';
 import { checkerNotes, interpretLine, knownScene } from './checker.js';
 import { freshNames } from './variety.js';
 import { settleSkip, skipNote } from './time.js';
-import { eventIn, eventNote, asTold } from './events.js';
+import { fixSpeech } from './speech.js';
+import { eventIn, eventNote, asTold, backNote } from './events.js';
+import { raisesBody, blows, tidyNotes, withoutEchoes } from './echoes.js';
 
 // How many recent lines are sent word for word. Older ones live in the summary.
 export const WINDOW = 30;
@@ -117,7 +119,7 @@ export async function foldIfNeeded(session, settings) {
 
 async function summarize(settings, session, transcript) {
   const { text } = await askText(settings.rpModel, [
-    { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, wounds, items gained or lost, relationships changed, and where everyone is now. For every event, say who was there. Say plainly when something happened in private between the player and one person, and when it was public, so it is clear who knows what. When time passes (a night, a week, a month), say how much, so it stays clear how long ago things happened. Keep every name. Keep the story under 700 words. Then, on a new line, write the heading PEOPLE and list everyone met besides the player, one line each: their name, who they are, and their personality in a few words, so they stay the same person. Write nothing but the summary and the list.' },
+    { role: 'system', content: 'You keep the record of an ongoing role play. Rewrite the story so far as one running summary in plain past-tense prose: what happened, in order, who was met, what was learned, promises, items gained or lost, relationships changed, and where everyone is now. Say each thing once. Squeeze whatever is over and settled (a beating, a quarrel, a kiss, a mistake, an ordinary day of work) into a few words, and the older it is, the fewer. Give the room to what is still open: tasks under way, orders, promises, debts, threats, secrets, and how each person now stands with the player. Leave out wounds unless they have not healed and still stop the player from doing something. Say plainly when something happened in private between the player and one person, so it is clear who knows what. When time passes (a night, a week, a month), say how much, so it stays clear how long ago things happened. Keep every name. Keep the story under 500 words. Then, on a new line, write the heading PEOPLE and list everyone met besides the player, one line each: their name, who they are, and their personality in a few words, so they stay the same person. Write nothing but the summary and the list.' },
     { role: 'user', content: `THE SUMMARY SO FAR\n${session.summary || '(the story has just begun)'}\n\nWHAT HAPPENED SINCE\n${transcript}` },
   ], { maxTokens: 1800, temperature: 0.3, purpose: 'Story summaries', timeoutMs: 60000, backups: settings.backupModels });
   return text.trim();
@@ -172,13 +174,13 @@ export async function buildMessages({ session, character, player, settings, begi
 
     `THE PLAYER'S CHARACTER\n${sheetText(sheet, bg)}`,
 
+    session.summary ? `THE STORY SO FAR. This is the past, and it is for you only, so that nothing you write contradicts it. It is over: do not retell it, bring it up or look back at it, unless ${you}'s newest line does. Each person in it knows only what they were there for, what was public, or what they were told. Where things stand now is given beside ${you}'s newest line.\n${session.summary}` : '',
+
     focus ? `THE CHARACTER ${you.toUpperCase()} IS DEALING WITH RIGHT NOW: ${focus.name.toUpperCase()}. Play ${focus.name} true to this: their voice, their temper, their history.\n${focus.text}` : '',
 
     lore.length ? `WORLD LORE, BACKGROUND KNOWLEDGE ONLY. Use it when it fits, and never contradict it. The people and places named here are not in the scene unless the scene says so.\n${lore.map((r) => `- ${r.name} [${r.kind}]: ${loreBody(r).replace(/\n/g, ' ').slice(0, 700)}`).join('\n')}` : '',
 
     excerpts.length ? `PASSAGES FROM THE AUTHOR'S OWN WRITING, for tone and detail only. Their events, places and people are not part of this scene\n${excerpts.map((e) => `From "${e.title}":\n${e.text}`).join('\n\n')}` : '',
-
-    session.summary ? `THE STORY SO FAR. This is the past, and it is for you only: each person in it knows only what they were there for, what was public, or what they were told. Where things stand now is given beside ${you}'s newest line.\n${session.summary}` : '',
 
     rule('rulesMain'),
 
@@ -186,7 +188,10 @@ export async function buildMessages({ session, character, player, settings, begi
   ].filter(Boolean);
 
   const messages = [{ role: 'system', content: parts.join('\n\n') }];
-  for (const m of recent) messages.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content });
+  // The storyteller copies its own habits from its earlier replies, so it is
+  // shown them without the sentences that only look back at old injuries.
+  const copy = (m) => fixSpeech(withoutEchoes(m.content));
+  for (const m of recent) messages.push(m.role === 'user' ? { role: 'user', content: m.content } : { role: 'assistant', content: copy(m) });
 
   if (begin) {
     messages.push({
@@ -205,9 +210,20 @@ export async function buildMessages({ session, character, player, settings, begi
   if (reading.text) last.content += `\n\n[HOW TO READ ${you.toUpperCase()}'S LINE, from the interpreter. Treat what it lists as said aloud as spoken words, and what it lists as done as actions, whether or not the player used quotation marks. What it lists as narrated is the player telling the story: it is true and it really happens, so show it and carry on from it, but nobody heard it said and nobody answers it as if it were speech. What it lists as thoughts stays inside ${you}'s head: nobody hears it, knows it or reacts to it. ${(skip || event) && !reading.dealingWith ? '' : `${you} is dealing with ${reading.dealingWith || 'the character named below'}, so that character is the one who answers.`}\n${reading.text}]`;
   if (scene) last.content += `\n\n[THE SCENE RIGHT NOW, private, never mention or describe it in the reply. This reply happens here, with these people. Do not move to another place and do not bring in anyone who is not here, unless ${you}'s line does it.\n${scene}\n${reading.dealingWith || 'Everyone here'} knows only what they saw or heard themselves, what was public, or what they were told. Anything ${you} said or did in private with someone else is unknown to them.]`;
   let notes = await notesP;
+  // Only what matters now is passed on: wounds when the line or the last reply
+  // is about them, and secrets while someone new is in the scene.
+  const replies = recent.filter((m) => m.role !== 'user').map((m) => m.content);
+  const who = String(reading.dealingWith || '').split(/\s+/)[0];
+  notes = tidyNotes(notes, {
+    wounds: !!event || raisesBody(newestLine) || blows(replies.at(-1)),
+    dealingWith: reading.dealingWith,
+    settled: who.length > 2 && replies.slice(-4).filter((r) => r.includes(who)).length >= 3,
+  });
   // The checker sometimes still asks for an answer to a line nobody said.
   if (event) notes = notes.replace(/^([\s*_#-]*ANSWER THIS[\s*_]*:).*$/im, (_, head) => `${head} first show what the line tells of happening, from start to finish, and then what comes after it.`);
   if (notes) last.content += '\n\n[' + notes + ']';
+  // Something the line only mentions from before must not be played out again.
+  if (reading.back && !event) last.content += `\n\n[${backNote(reading.back, { player: you })}]`;
   // Names ready for anyone new, so nobody stays "the elf", and the storyteller
   // does not keep reaching for the same few names.
   const used = [session.summary, ...recent.map((m) => m.content), (await loreNames()).join(' ')].join(' ');

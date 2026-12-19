@@ -9,6 +9,7 @@ import { db, getSettings, logUsage } from './db.js';
 import { buildMessages } from './prompt.js';
 import { askStream } from './llm.js';
 import { runawayGuard } from './runaway.js';
+import { fixSpeech } from './speech.js';
 
 // What the app is sent, besides the story itself:
 // The app shows only what comes after the last one of these. Sent when a
@@ -40,16 +41,17 @@ function readWithin(reader, ms) {
 }
 
 // Drop out-of-character asides a model sometimes adds, such as a closing
-// "(What will you do?)" or "[OOC: ...]" line.
+// "(What will you do?)" or "[OOC: ...]" line, and put back any speech mark it
+// forgot, so that actions never read as if they were spoken.
 function cleanReply(text) {
   const kept = stripNotes(text).split('\n').filter((line) => !/^\s*[([].*[)\]]\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return wholeSentences(kept);
+  return fixSpeech(wholeSentences(kept));
 }
 
 // The interpreter's and checker's notes, and the rules reminder, ride along
 // with the player's line. If the storyteller ever copies them back, cut them out.
 function stripNotes(text) {
-  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|FRESH NAMES|TIME HAS PASSED|PLAY THIS OUT FIRST|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
+  return String(text).replace(/\[(HOW TO READ|CONTINUITY NOTES|THE SCENE RIGHT NOW|FRESH NAMES|TIME HAS PASSED|PLAY THIS OUT FIRST|OLD NEWS|Storyteller rules for this reply)[\s\S]*?(\]|$)/g, '');
 }
 
 // If the reply was cut off by the length limit, end it at its last complete

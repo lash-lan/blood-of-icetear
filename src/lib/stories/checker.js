@@ -14,7 +14,8 @@ import { askText } from './llm.js';
 import { RULE_DEFAULTS, fillRules } from './rules.js';
 import { wornWords, weaponFidgets, namedSubjects } from './variety.js';
 import { timeSkip, settleSkip, inWords, healing, clockLine, clockIn, clockDays } from './time.js';
-import { eventIn, settleEvent, tellEvent, namesIn } from './events.js';
+import { eventIn, settleEvent, tellEvent, namesIn, lookBackIn } from './events.js';
+import { raisesBody, oldWounds, spentEvents } from './echoes.js';
 
 const REPLIES = 5;
 
@@ -102,7 +103,22 @@ export async function checkerNotes({ session, settings, vars }) {
     ? `THE NEWEST LINE JUMPS AHEAD IN TIME BY ${inWords(skip.days).toUpperCase()}. That is the player telling the story, not speech. Describe where things stand after that time: the earlier exchange is over, nobody is still standing where they were, and ${healing(skip.days)}. What comes next is a new moment after that time.`
     : '';
   // Something the line says happens ("she beat me up"): it is told, not said.
-  const event = newest ? eventIn(newest, [vars.character, ...namesIn(transcript)]) : null;
+  const names = [vars.character, ...namesIn(transcript)];
+  const event = newest ? eventIn(newest, names, await storySoFar(session, newest, names, results.at(-1).id)) : null;
+  // Old injuries that the replies keep coming back to, and things the player
+  // told a while ago that are long over.
+  const aching = !event && !skip?.certain && !raisesBody(newest) && allReplies.slice(-4).some((r) => oldWounds(r).length)
+    ? 'Old injuries keep being mentioned in these replies. Enough: in this reply nobody feels, shows, looks at or mentions an old injury. No bruises, no aching or broken ribs, no bruised face, no wincing.'
+    : '';
+  const told = longer.flatMap((m, i) => {
+    if (m.role !== 'user' || (newest && i === longer.length - 1)) return [];
+    const e = eventIn(m.content, names);
+    return e ? [{ text: e.text, ago: longer.slice(i).filter((x) => x.role === 'assistant').length }] : [];
+  });
+  const spent = event ? [] : spentEvents(told, allReplies, newest, [vars.player, vars.character]);
+  const over = spent.length
+    ? `This is over and has been talked about enough: ${spent.map((s) => `"${s}"`).join(', ')}. Nobody mentions it, hints at it or punishes it again in this reply.`
+    : '';
   const telling = event
     ? `IN THE NEWEST LINE THE PLAYER TELLS WHAT HAPPENS: "${event.text}". That is the player telling the story, not speech and not a thought. Nobody heard it said. It is true, and the next reply shows it happening from start to finish before anything else.`
     : '';
@@ -124,13 +140,23 @@ export async function checkerNotes({ session, settings, vars }) {
     notes = text.trim().slice(0, 1800);
   } catch { /* no notes this time */ }
 
-  if (!notes && !phrases.length && !worn.length && !fidget && !dwelling) return '';
+  if (!notes && !phrases.length && !worn.length && !fidget && !dwelling && !aching && !over) return '';
   return 'CONTINUITY NOTES FROM THE CHECKER, who has read the recent replies. The next reply must follow them.\n'
     + (notes ? `${notes}\n` : '')
     + (phrases.length ? `These exact phrases have already been used more than once. Do not use them again: ${phrases.map((p) => `"${p}"`).join(', ')}.\n` : '')
     + (worn.length ? `These words have turned up in most of the recent replies. Leave them out of this reply, and drop the subject or habit behind them: ${worn.join(', ')}.\n` : '')
-    + (fidget ? `${fidget}\n` : '')
-    + dwelling;
+    + [fidget, dwelling, aching, over].filter(Boolean).join('\n');
+}
+
+/**
+ * The story before a line, to tell whether what it looks back on ("after she
+ * beat me") was shown already. Only fetched when the line looks back at all.
+ */
+async function storySoFar(session, line, names, lineId) {
+  if (!lookBackIn(line, names)) return null;
+  const { results } = await db().prepare('SELECT content FROM st_messages WHERE session_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT 40')
+    .bind(session.id, lineId).all().catch(() => ({ results: [] }));
+  return [session.summary, ...results.map((m) => m.content)].join('\n');
 }
 
 // The interpreter. Lash often writes without quotation marks, mixing what the
@@ -144,7 +170,7 @@ export async function interpretLine({ session, settings, vars }) {
     .bind(session.id).all();
   results.reverse();
   const newest = results.at(-1);
-  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id), skip: null, event: null };
+  if (!newest || newest.role !== 'user') return { text: '', dealingWith: '', scene: await knownScene(session.id), skip: null, event: null, back: '' };
   const known = await knownScene(session.id, newest.id);
   const earlier = results.slice(0, -1);
   const latest = earlier.at(-1)?.role === 'assistant' ? earlier.pop().content : '';
@@ -152,7 +178,9 @@ export async function interpretLine({ session, settings, vars }) {
   const before = earlier.map((m) => `${m.role === 'user' ? vars.player.toUpperCase() : 'STORY'}: ${m.content}`).join('\n\n');
   // Something the line says happens to the player ("she beat me up").
   const names = [...new Set([vars.character, ...namesIn([known, before, latest].join('\n'))])];
-  const ownEvent = eventIn(newest.content, names);
+  const ownEvent = eventIn(newest.content, names, await storySoFar(session, newest.content, names, newest.id));
+  // Something it only mentions from before ("from when she beat me").
+  const back = lookBackIn(newest.content, names);
   try {
     const { text } = await askText(settings.rpModel, [
       { role: 'system', content: fillRules(String(settings.rulesInterpreter ?? '').trim() || RULE_DEFAULTS.rulesInterpreter, vars) },
@@ -162,6 +190,7 @@ export async function interpretLine({ session, settings, vars }) {
         latest ? `THE LATEST STORY REPLY (it may have moved the scene or brought people in)\n${latest.slice(-3000)}` : '',
         `${vars.player.toUpperCase()}'S NEWEST LINE, THE ONE TO READ\n${newest.content}`,
         own?.certain ? `In this line, "${own.phrase}" is the author moving the story ahead in time. It goes under NARRATED and TIME PASSED, never under SAID ALOUD.` : '',
+        back && !ownEvent ? `In this line, "${back}" only mentions something that happened before. It is not happening again: leave it out of NARRATED.` : '',
         ownEvent ? `In this line, "${ownEvent.text}" is the author telling what happens in the story. It goes under NARRATED, never under SAID ALOUD or THOUGHTS.` : '',
         'Write the reading now.',
       ].filter(Boolean).join('\n\n') },
@@ -185,7 +214,7 @@ export async function interpretLine({ session, settings, vars }) {
     // Does the line jump ahead in time? Then the old moment is over.
     const skip = settleSkip(newest.content, heading(out, 'TIME PASSED'), heading(out, 'SAID ALOUD'));
     // Does the line tell of something happening? Then the reply shows it first.
-    const event = settleEvent(newest.content, ownEvent, heading(out, 'NARRATED'), heading(out, 'SAID ALOUD'), skip);
+    const event = settleEvent(newest.content, ownEvent, heading(out, 'NARRATED'), heading(out, 'SAID ALOUD'), skip, back);
     if (event) out = tellEvent(out, event, vars.player);
     if (skip) {
       out = unsay(out, skip.phrase);
@@ -203,7 +232,7 @@ export async function interpretLine({ session, settings, vars }) {
       await saveScene(session.id, newest.id, known, record);
       // The stale place and people are not repeated in the reading.
       out = out.split('\n').filter((l) => !/^[\s*_#-]*(?:WHERE|WHO IS HERE|DEALING WITH)[\s*_]*:/i.test(l)).join('\n');
-      return { text: out, dealingWith, scene, skip, open, event, saidAloud: !nothing('SAID ALOUD') };
+      return { text: out, dealingWith, scene, skip, open, event, back, saidAloud: !nothing('SAID ALOUD') };
     }
     let scene = known;
     if (place || dealingWith) {
@@ -211,15 +240,15 @@ export async function interpretLine({ session, settings, vars }) {
       await saveScene(session.id, newest.id, known, scene);
     }
     const saidAloud = !/^["'\s]*(?:nothing|none|n\/a)?["'.\s]*$/i.test(heading(out, 'SAID ALOUD'));
-    return { text: out, dealingWith, scene, skip: null, event, saidAloud };
+    return { text: out, dealingWith, scene, skip: null, event, back, saidAloud };
   } catch {
     // No reading this time. A plain jump in time or event is still honoured.
     const skip = settleSkip(newest.content);
-    if (!skip) return { text: '', dealingWith: '', scene: known, skip: null, event: ownEvent };
+    if (!skip) return { text: '', dealingWith: '', scene: known, skip: null, event: ownEvent, back };
     const when = await clockAfter(session.id, newest.id, known, skip);
     const scene = `${when}\nWHERE: somewhere new since the jump in time: take it from the latest story reply`;
     await saveScene(session.id, newest.id, known, scene);
-    return { text: '', dealingWith: '', scene: when, skip, open: newest.content.length - skip.phrase.length < 25, event: ownEvent };
+    return { text: '', dealingWith: '', scene: when, skip, open: newest.content.length - skip.phrase.length < 25, event: ownEvent, back };
   }
 }
 

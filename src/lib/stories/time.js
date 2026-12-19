@@ -184,7 +184,7 @@ export function skipNote(skip, { player, character, open }) {
 2. Then begin a new moment in the present, ${span} after the last one. ${open
     ? `Choose where ${player} would be by now and who would be there, either ${character} or someone else the story has already shown, busy with something of their own, and let them come to ${player} with something new: an order, a problem, news, a demand.`
     : `Whatever else the line has ${player} say or do happens now, after that time, and that is what people react to.`} The first thing anyone says is about their own business now, not about the time that has passed or what the line told about it. It is not the same conversation, pose or spot as before: that exchange ended ${span} ago.
-3. Wounds: ${healing(skip.days)}, unless the line says otherwise.
+3. Do not look back at what happened before the jump: no old beatings, quarrels or mistakes. If an old wound really gets in the way in the new moment, then by now ${healing(skip.days)}. Otherwise leave wounds out.
 4. Everyone else has lived through that time too. They know ${player} better by now, and are no kinder for it.
 Never invent anything important that ${player} chose, said or felt during that time. Only the line itself decides that.`;
 }
