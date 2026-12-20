@@ -6,6 +6,7 @@
 //   /watch  stream the reply being written, from its first word, or answer
 //           204 if nothing is being written (the app then reads what was saved)
 //   /write  the same as /start, for a writing-room conversation (writer.js)
+//   /paint  paint one picture for the art room (art.js). Nothing is streamed
 //
 // The reply itself is written from an "alarm", which Cloudflare runs to the
 // end (up to 15 minutes) even if nobody is watching, and runs again if its
@@ -16,6 +17,7 @@ import { db, ensure } from './db.js';
 import { foldIfNeeded } from './prompt.js';
 import { writeReply, NOTE, END } from './reply.js';
 import { writeAnswer } from './writer.js';
+import { paint, fail } from './art.js';
 
 // A reply still marked as being written after this long has failed somehow.
 // It stops blocking new lines.
@@ -33,6 +35,7 @@ export class Storyteller extends DurableObject {
     const { pathname } = new URL(request.url);
     if (pathname === '/start' && request.method === 'POST') return this.start(await request.json());
     if (pathname === '/write' && request.method === 'POST') return this.write(await request.json());
+    if (pathname === '/paint' && request.method === 'POST') return this.paint(await request.json());
     if (pathname === '/watch') return this.watch();
     return new Response('Unknown request.', { status: 404 });
   }
@@ -100,6 +103,29 @@ export class Storyteller extends DurableObject {
     return this.listen(this.liveFor(job));
   }
 
+  // The art room: one worker per picture. The page looks in the database to
+  // see when it is finished.
+  async paint({ artId }) {
+    if (await this.ctx.storage.get('job')) return Response.json({ ok: true });
+    await this.ctx.storage.put('job', { kind: 'art', artId, sent: false, created: Date.now() });
+    await this.ctx.storage.setAlarm(Date.now());
+    return Response.json({ ok: true });
+  }
+
+  async paintNow(job) {
+    const storage = this.ctx.storage;
+    try {
+      // A rerun after a server restart. Venice may already have been paid for
+      // this picture, so say so rather than quietly paying a second time.
+      if (job.sent) await fail(job.artId, 'The server restarted while this was being painted. Try it again.');
+      else {
+        await storage.put('job', { ...job, sent: true });
+        await paint(job.artId);
+      }
+    } catch { /* the page marks it as failed after a few minutes */ }
+    await storage.deleteAll();
+  }
+
   async watch() {
     const job = await this.ctx.storage.get('job');
     if (!job || Date.now() - job.created >= STALE_MS) return new Response(null, { status: 204 });
@@ -138,6 +164,7 @@ export class Storyteller extends DurableObject {
     const storage = this.ctx.storage;
     const job = await storage.get('job');
     if (!job) return;
+    if (job.kind === 'art') return this.paintNow(job);
     const live = this.liveFor(job);
     let after = null;
     try {

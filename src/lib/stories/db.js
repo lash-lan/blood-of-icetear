@@ -18,6 +18,7 @@
 //   st_settings    which models to use and how long replies should be
 //   st_usage       every call to OpenRouter, with its model and cost
 //   st_writer_chats, st_writer_msgs  the writing room's conversations
+//   st_art, st_art_data  the art room's pictures, and the pictures themselves in pieces
 
 import { env } from 'cloudflare:workers';
 import { RULE_DEFAULTS } from './rules.js';
@@ -171,6 +172,33 @@ const SCHEMA = [
     created INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS st_writer_msgs_chat ON st_writer_msgs (chat_id, id)`,
+  // The art room. kind is 'paint' or 'upload', status is 'painting', 'saving',
+  // 'done' or 'failed', inputs lists the pictures it was made from.
+  `CREATE TABLE IF NOT EXISTS st_art (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT 'paint',
+    status TEXT NOT NULL,
+    prompt TEXT NOT NULL DEFAULT '',
+    look INTEGER NOT NULL DEFAULT 0,
+    shape TEXT NOT NULL DEFAULT '',
+    size TEXT NOT NULL DEFAULT '',
+    inputs TEXT NOT NULL DEFAULT '[]',
+    error TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL DEFAULT '',
+    width INTEGER, height INTEGER,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    cost REAL NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL
+  )`,
+  // The pictures: 'out' is the full picture, 'thumb' a small copy. One row
+  // cannot hold a large picture, so each is cut into pieces.
+  `CREATE TABLE IF NOT EXISTS st_art_data (
+    art_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (art_id, kind, seq)
+  )`,
 ];
 
 let ready = false;

@@ -9,6 +9,7 @@ import { tryPassword, unlocked, issueStoriesTicket, STORIES_COOKIE, storiesCooki
 import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } from '../../../lib/stories/extract.js';
 import { RULE_DEFAULTS, RULE_KEYS } from '../../../lib/stories/rules.js';
 import { storyPart } from '../../../lib/stories/checker.js';
+import { artRoom } from '../../../lib/stories/art.js';
 
 import { env } from 'cloudflare:workers';
 
@@ -262,6 +263,7 @@ const BASIC_FIELDS = ['title', 'tagline', 'race', 'age', 'gender', 'era', 'home'
 
 async function admin(method, b, c, e, { request, url, d }) {
   if (b === 'writer') return writingRoom(method, c, e, { request, url, d });
+  if (b === 'art') return artRoom(method, c, e, { request, url, d });
 
   // characters
   if (b === 'characters' && method === 'GET') {

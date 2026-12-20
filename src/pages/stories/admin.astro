@@ -47,6 +47,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       <div class="tabs" id="tabs">
         <button data-tab="chars" class="on">Characters</button>
         <button data-tab="writer">Writing room</button>
+        <button data-tab="art">Art room</button>
         <button data-tab="lore">Lore library</button>
         <button data-tab="settings">Storyteller settings</button>
         <button data-tab="rules">Storyteller rules</button>
@@ -85,6 +86,40 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
               <button class="btn blood" id="wSend">Send</button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section data-panel="art" hidden>
+        <div class="panelbox" id="aBox">
+          <h3>Art room</h3>
+          <p class="muted">Paint new pictures, or change ones you have, with Seedream 5.5 on Venice. Blood, gore and nudity are not blurred, though Seedream may still refuse some scenes. Use painted characters only, never photos of real people, and adults only in anything nude or sexual.</p>
+          <div id="aSetup" class="anote" hidden>
+            <b>One step left: add your Venice key.</b>
+            <p>In Cloudflare, open the Worker called personal-website, then Settings, then Variables and Secrets. Press Add, choose Secret, name it <span class="mono">VENICE_API_KEY</span>, paste your Venice key as the value and press Deploy. Then reload this page.</p>
+          </div>
+          <div class="ainputs"><div id="aInputs"></div><button class="btn small ghost" id="aAdd">+ Add a picture</button><input type="file" id="aFile" accept="image/*" multiple hidden /></div>
+          <p class="muted ahelp" id="aHelp"></p>
+          <label for="aText">What to paint</label>
+          <textarea id="aText" class="wtext" maxlength="8000"></textarea>
+          <div class="form2">
+            <div><label for="aShape">Shape</label><select id="aShape"></select></div>
+            <div><label for="aSize">Size</label><select id="aSize"></select></div>
+          </div>
+          <div id="aLookRow" class="alook">
+            <label><input type="checkbox" id="aLook" checked /> Blood of Icetear look</label>
+            <details><summary>What this adds to your words</summary><p id="aLookText"></p></details>
+          </div>
+          <p class="err" id="aErr" role="status"></p>
+          <div class="actions" style="margin-top:6px;justify-content:space-between;align-items:center">
+            <span class="muted" id="aCredit"></span>
+            <button class="btn blood" id="aGo" disabled>Paint it</button>
+          </div>
+        </div>
+        <div class="panelbox">
+          <h3>Your pictures</h3>
+          <p class="muted" id="aSum"></p>
+          <div class="awall" id="aWall"></div>
+          <button class="btn small ghost" id="aMore" hidden style="margin-top:12px">Show older pictures</button>
         </div>
       </section>
 
@@ -179,6 +214,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
 
   <script>
     import { readDocument, KINDS as DOC_KINDS } from '../../lib/atelier-files.js';
+    import { artRoom } from '../../lib/stories/art-room.js';
     import seedCharacter from '../../data/stories/hannarial-icetear.json';
     import seedLore from '../../data/stories/hannarial-lore.json';
 
@@ -187,6 +223,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
     const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const img = (id) => (id ? `${API}image/${id}` : '');
+    const MYR = 4.4; // ringgit to the US dollar, roughly
+    let art = null;  // the art room, made the first time its tab opens
 
     async function call(path, opts = {}) {
       const init = { method: opts.method || (opts.body !== undefined || opts.form ? 'POST' : 'GET'), headers: {} };
@@ -238,6 +276,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       if (name === 'rules') loadRules();
       if (name === 'usage') loadUsage();
       if (name === 'writer') loadWriter();
+      if (name === 'art') (art ??= artRoom({ call, myr: MYR })).open();
       // The address remembers the tab, so the writing room can be bookmarked.
       history.replaceState(null, '', name === 'chars' ? location.pathname : `#${name}`);
     }
@@ -1049,7 +1088,6 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
     // =====================================================================
     // Usage
     // =====================================================================
-    const MYR = 4.4; // ringgit to the US dollar, roughly
     const usd = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? '?' : `US$${Number(v) < 0.01 && Number(v) > 0 ? Number(v).toFixed(4) : Number(v).toFixed(2)}`);
     const both = (v) => (v === null || v === undefined ? '?' : `${usd(v)} <span class="muted">(RM${(Number(v) * MYR).toFixed(2)})</span>`);
     const when = (ms) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
