@@ -6,7 +6,8 @@
 //   /watch  stream the reply being written, from its first word, or answer
 //           204 if nothing is being written (the app then reads what was saved)
 //   /write  the same as /start, for a writing-room conversation (writer.js)
-//   /paint  paint one picture for the art room (art.js). Nothing is streamed
+//   /paint  paint one picture for the art room and look it over afterwards,
+//           or only look it over (art.js). Nothing is streamed
 //
 // The reply itself is written from an "alarm", which Cloudflare runs to the
 // end (up to 15 minutes) even if nobody is watching, and runs again if its
@@ -17,7 +18,7 @@ import { db, ensure } from './db.js';
 import { foldIfNeeded } from './prompt.js';
 import { writeReply, NOTE, END } from './reply.js';
 import { writeAnswer } from './writer.js';
-import { paint, fail } from './art.js';
+import { paint, fail, check } from './art.js';
 
 // A reply still marked as being written after this long has failed somehow.
 // It stops blocking new lines.
@@ -105,9 +106,9 @@ export class Storyteller extends DurableObject {
 
   // The art room: one worker per picture. The page looks in the database to
   // see when it is finished.
-  async paint({ artId }) {
+  async paint({ artId, only }) {
     if (await this.ctx.storage.get('job')) return Response.json({ ok: true });
-    await this.ctx.storage.put('job', { kind: 'art', artId, sent: false, created: Date.now() });
+    await this.ctx.storage.put('job', { kind: 'art', artId, only, sent: false, created: Date.now() });
     await this.ctx.storage.setAlarm(Date.now());
     return Response.json({ ok: true });
   }
@@ -117,11 +118,14 @@ export class Storyteller extends DurableObject {
     try {
       // A rerun after a server restart. Venice may already have been paid for
       // this picture, so say so rather than quietly paying a second time.
-      if (job.sent) await fail(job.artId, 'The server restarted while this was being painted. Try it again.');
+      if (job.only === 'check') { /* it is already painted */ }
+      else if (job.sent) await fail(job.artId, 'The server restarted while this was being painted. Try it again.');
       else {
         await storage.put('job', { ...job, sent: true });
         await paint(job.artId);
       }
+      // Only looks if a check was asked for, and only at a finished picture.
+      await check(job.artId);
     } catch { /* the page marks it as failed after a few minutes */ }
     await storage.deleteAll();
   }

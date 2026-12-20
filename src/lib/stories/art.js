@@ -11,7 +11,8 @@
 // row there cannot hold a large picture.
 
 import { env } from 'cloudflare:workers';
-import { db, ensure, json, parse } from './db.js';
+import { db, ensure, getSettings, json, parse } from './db.js';
+import { HELP_COST, describeLook, finalWords, fixLine, fixWords, lookOver, writePrompt } from './art-helpers.js';
 
 const VENICE = 'https://api.venice.ai/api/v1';
 const PAINT = 'seedream-v5-5';
@@ -21,16 +22,17 @@ const CHANGE = 'seedream-v5-5-edit';
 export const PRICES = { sizes: { '1K': 0.03, '2K': 0.06, '4K': 0.12 }, perPicture: 0.012 };
 const SHAPES = ['16:9', '3:2', '4:3', '1:1', '3:4', '2:3', '9:16', '21:9'];
 export const MAX_INPUTS = 6;
-const MAX_WORDS = 8000;         // characters. Venice stops at 10,000.
+const MAX_WORDS = 7500;         // characters. Venice stops at 10,000, and the look and the characters are added.
 const MAX_UPLOAD = 8_000_000;   // bytes. The page shrinks pictures well below this.
 const MAX_REQUEST = 30_000_000; // Venice refuses a whole request over 32 MB.
 const MAX_AT_ONCE = 4;
 const PIECE = 1_400_000;        // bytes, safely under the database's limit for one row
 const PAINT_MS = 4 * 60 * 1000;
 const STALE_MS = 6 * 60 * 1000;
+const CHECK_STALE_MS = 4 * 60 * 1000;
 const PAGE = 24;
 
-// Added to a new picture when "Blood of Icetear look" is ticked.
+// Added to a new scene when "Blood of Icetear look" is ticked.
 export const LOOK = 'Painted as a grim dark fantasy oil painting with visible brushwork and canvas texture. Materials differ from each other: dull scratched steel, matte wool, worn cracked leather, dry stone, real skin with pores. One hard light source, real weather, a low close camera, and something at stake. Muted charcoal, pewter and dark wine colours. Not glossy, not airbrushed, not a 3D render, no HDR, no bloom, no rim lighting, no lens flare, no glowing effects, no text, no signature.';
 
 const bad = (msg, status = 400) => json({ error: msg }, status);
@@ -83,8 +85,44 @@ function pictureType(b) {
 }
 
 const COLUMNS = `a.id, a.kind, a.status, a.prompt, a.look, a.shape, a.size, a.inputs, a.error, a.mime, a.width, a.height, a.bytes, a.cost, a.created,
-  EXISTS (SELECT 1 FROM st_art_data t WHERE t.art_id = a.id AND t.kind = 'thumb') AS has_thumb`;
-const tidy = (r) => ({ ...r, look: !!r.look, has_thumb: !!r.has_thumb, inputs: parse(r.inputs, []) });
+  EXISTS (SELECT 1 FROM st_art_data t WHERE t.art_id = a.id AND t.kind = 'thumb') AS has_thumb,
+  n.idea, n.people, n.changing, n.checking, n.report, n.checked`;
+const TABLES = 'st_art a LEFT JOIN st_art_notes n ON n.art_id = a.id';
+function tidy({ people, checking, report, checked, ...r }) {
+  // A check that never came back.
+  const lost = (checking === 'wanted' || checking === 'checking') && r.status === 'done' && Math.max(checked || 0, r.created) < Date.now() - CHECK_STALE_MS;
+  return {
+    ...r, look: !!r.look, has_thumb: !!r.has_thumb, inputs: parse(r.inputs, []),
+    idea: r.idea || '', changing: !!r.changing, people: parse(people, []),
+    check: { status: lost ? 'failed' : checking || '', problems: [], good: '', ...parse(report, {}), ...(lost ? { error: 'The checker never answered.' } : {}) },
+  };
+}
+
+const dataUrl = (bytes) => `data:${pictureType(bytes)};base64,${toBase64(bytes)}`;
+
+/** A picture for a model that can see: the full one, or the small copy if that is too heavy or not needed. */
+async function seeable(id, small) {
+  const bytes = (small && await fetchBytes(id, 'thumb')) || await fetchBytes(id, 'out');
+  if (!bytes) return '';
+  if (bytes.length > 8_000_000) { const less = await fetchBytes(id, 'thumb'); return less ? dataUrl(less) : ''; }
+  return dataUrl(bytes);
+}
+
+/**
+ * Which of the starting pictures are saved characters, [{ n, id, name, look }],
+ * and whether picture 1 is being changed. It is not when it is a saved
+ * character, who is then put in a new scene, unless the page says otherwise.
+ */
+async function whoIsWho(d, inputs, askedToChange) {
+  const { results } = await d.prepare('SELECT id, name, look, art_id FROM st_art_people ORDER BY id').all();
+  const people = inputs.map((id, i) => {
+    const p = askedToChange && i === 0 ? null : results.find((r) => r.art_id === id);
+    return p && { n: i + 1, id: p.id, name: p.name, look: p.look };
+  }).filter(Boolean);
+  return { people, changing: inputs.length > 0 && people[0]?.n !== 1 };
+}
+// "picture 3" in the words, with only two pictures attached.
+const missingPicture = (text, n) => [...String(text).matchAll(/\bpictures? (\d{1,2})\b/gi)].map((m) => Number(m[1])).find((x) => x > n);
 
 // A picture still marked as being painted after this long has failed somehow.
 async function dropStale(d) {
@@ -133,7 +171,9 @@ export async function paint(id) {
         images.push(text);
       }
       path = '/image/multi-edit';
-      body = { modelId: CHANGE, prompt: art.prompt, images, resolution: art.size, aspect_ratio: art.shape, output_format: 'jpeg', safe_mode: false };
+      const notes = await d.prepare('SELECT people, changing FROM st_art_notes WHERE art_id = ?1').bind(id).first();
+      const prompt = finalWords({ prompt: art.prompt, people: parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? LOOK : '' });
+      body = { modelId: CHANGE, prompt, images, resolution: art.size, aspect_ratio: art.shape, output_format: 'jpeg', safe_mode: false };
     } else {
       path = '/image/generate';
       body = {
@@ -164,15 +204,109 @@ export async function fail(id, why) {
   await db().prepare("UPDATE st_art SET status = 'failed', error = ?2 WHERE id = ?1 AND status = 'painting'").bind(id, String(why).slice(0, 400)).run();
 }
 
+// ---- looking a finished picture over ----------------------------------------
+
+/** Compare a finished picture with what was asked for, if a check was wanted. */
+export async function check(id) {
+  await ensure();
+  const d = db();
+  const art = await d.prepare("SELECT a.prompt, a.inputs, n.* FROM st_art a JOIN st_art_notes n ON n.art_id = a.id WHERE a.id = ?1 AND a.status = 'done' AND n.checking IN ('wanted', 'checking')").bind(id).first();
+  if (!art) return;
+  await d.prepare("UPDATE st_art_notes SET checking = 'checking', checked = ?2 WHERE art_id = ?1").bind(id, Date.now()).run();
+  let status = 'done';
+  let report;
+  try {
+    const inputs = parse(art.inputs, []);
+    const people = [];
+    for (const p of parse(art.people, [])) {
+      const url = await seeable(inputs[p.n - 1]);
+      if (url) people.push({ ...p, url });
+    }
+    const before = art.changing && inputs.length ? await seeable(inputs[0]) : '';
+    report = await lookOver({ result: await seeable(id), before, people, idea: art.idea, prompt: art.prompt }, await getSettings());
+  } catch (e) {
+    status = 'failed';
+    const said = e?.message || String(e);
+    const slow = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+    report = { error: slow ? 'The checker took too long.' : /readable JSON|prohibited|safety|blocked|content/i.test(said) ? 'The checker would not look at this one. It turns some very gory or nude pictures away.' : `The checker could not look at this one: ${said.slice(0, 200)}` };
+  }
+  await d.prepare('UPDATE st_art_notes SET checking = ?2, report = ?3, checked = ?4 WHERE art_id = ?1').bind(id, status, JSON.stringify(report), Date.now()).run();
+}
+
+const startWorker = async (id, only) => {
+  const started = await env.STORYTELLER.get(env.STORYTELLER.idFromName(`art:${id}`)).fetch('https://storyteller/paint', { method: 'POST', body: JSON.stringify({ artId: id, only }) });
+  if (!started.ok) throw new Error(`The painter did not start (${started.status}).`);
+};
+
+// ---- saved characters -------------------------------------------------------
+
+async function allPeople(d) {
+  const { results } = await d.prepare('SELECT id, name, look, art_id FROM st_art_people ORDER BY name').all();
+  return Promise.all(results.map(async ({ art_id, ...p }) => ({ ...p, picture: await one(d, art_id) })));
+}
+
+async function savedCharacters(method, id, { request, d }) {
+  if (method === 'POST' && !id) {
+    const x = await request.json().catch(() => ({}));
+    const name = String(x.name ?? '').replace(/\s+/g, ' ').trim();
+    let look = String(x.look ?? '').trim().slice(0, 1200);
+    if (!name) return bad('Give the character a name.');
+    if (name.length > 60) return bad('That name is too long.');
+    const art = await d.prepare("SELECT id FROM st_art WHERE id = ?1 AND status = 'done'").bind(Number(x.artId) || 0).first();
+    if (!art) return bad('Choose a picture of the character first.');
+    const who = Number(x.id) || 0;
+    const same = await d.prepare('SELECT id FROM st_art_people WHERE lower(name) = lower(?1) AND id != ?2').bind(name, who).first();
+    if (same) return bad(`You already have a character called ${name}.`);
+    const other = await d.prepare('SELECT name FROM st_art_people WHERE art_id = ?1 AND id != ?2').bind(art.id, who).first();
+    if (other) return bad(`That picture is already saved as ${other.name}. Choose another one.`);
+    let row = who ? await d.prepare('UPDATE st_art_people SET name = ?2, look = ?3, art_id = ?4 WHERE id = ?1 RETURNING id').bind(who, name, look, art.id).first() : null;
+    if (who && !row) return bad('No such character.', 404);
+    row ??= await d.prepare('INSERT INTO st_art_people (name, look, art_id, created) VALUES (?1, ?2, ?3, ?4) RETURNING id').bind(name, look, art.id, Date.now()).first();
+    // Left empty, the description is written from the picture.
+    let wrote = false;
+    let error = '';
+    if (!look) {
+      try {
+        look = await describeLook(await seeable(art.id), name, await getSettings());
+        await d.prepare('UPDATE st_art_people SET look = ?2 WHERE id = ?1').bind(row.id, look).run();
+        wrote = true;
+      } catch (e) { error = e?.message || String(e); }
+    }
+    return json({ person: { id: row.id, name, look, picture: await one(d, art.id) }, wrote, error });
+  }
+  if (method === 'DELETE' && id) {
+    await d.prepare('DELETE FROM st_art_people WHERE id = ?1').bind(Number(id) || 0).run();
+    return json({ ok: true });
+  }
+  return bad('Unknown request.', 404);
+}
+
 // ---- what the page asks for -------------------------------------------------
 
+/** The pictures to start from, as a list of their numbers, or what is wrong with them. */
+async function startingPictures(d, list) {
+  const inputs = [...new Set((Array.isArray(list) ? list : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (inputs.length > MAX_INPUTS) return { error: `Use ${MAX_INPUTS} pictures at most.` };
+  // What those pictures were painted from counts too, when deciding what is allowed.
+  let words = '';
+  for (const id of inputs) {
+    const from = await d.prepare("SELECT a.prompt, a.kind, n.idea FROM st_art a LEFT JOIN st_art_notes n ON n.art_id = a.id WHERE a.id = ?1 AND a.status = 'done'").bind(id).first();
+    if (!from) return { error: 'One of the pictures you started from has been deleted. Remove it and try again.' };
+    if (from.kind === 'paint') words += `\n${from.prompt}\n${from.idea || ''}`;
+  }
+  return { inputs, words };
+}
+const ADULTS = 'This room only paints adults in anything sexual or nude. Change the words and try again.';
+
 export async function artRoom(method, c, e, { request, url, d }) {
+  if (c === 'people') return savedCharacters(method, e, { request, d });
+
   if (method === 'GET' && !c) {
     await dropStale(d);
     const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
-    const { results } = await d.prepare(`SELECT ${COLUMNS} FROM st_art a WHERE a.id < ?1 AND a.status != 'saving' ORDER BY a.id DESC LIMIT ${PAGE + 1}`).bind(before).all();
+    const { results } = await d.prepare(`SELECT ${COLUMNS} FROM ${TABLES} WHERE a.id < ?1 AND a.status != 'saving' ORDER BY a.id DESC LIMIT ${PAGE + 1}`).bind(before).all();
     const sum = await d.prepare("SELECT COALESCE(SUM(cost), 0) AS spent, COALESCE(SUM(bytes), 0) AS bytes, COUNT(*) AS n FROM st_art WHERE status = 'done'").first();
-    return json({ pictures: results.slice(0, PAGE).map(tidy), more: results.length > PAGE, ready: !!env.VENICE_API_KEY, prices: PRICES, maxInputs: MAX_INPUTS, look: LOOK, ...sum });
+    return json({ pictures: results.slice(0, PAGE).map(tidy), more: results.length > PAGE, ready: !!env.VENICE_API_KEY, prices: PRICES, maxInputs: MAX_INPUTS, look: LOOK, helpCost: HELP_COST, people: await allPeople(d), ...sum });
   }
 
   // How much Venice credit is left. Asking is free.
@@ -205,32 +339,68 @@ export async function artRoom(method, c, e, { request, url, d }) {
     return json({ picture: await one(d, row.id) });
   }
 
+  // Turn a rough idea into a prompt. Nothing is painted and Venice is not asked.
+  if (method === 'POST' && c === 'write') {
+    const x = await request.json().catch(() => ({}));
+    const idea = String(x.idea ?? '').trim();
+    if (!idea) return bad('Type your idea first, in your own words.');
+    if (idea.length > MAX_WORDS) return bad(`That is too long by ${(idea.length - MAX_WORDS).toLocaleString()} characters.`);
+    const { error, inputs, words } = await startingPictures(d, x.inputs);
+    if (error) return bad(error);
+    const { people, changing } = await whoIsWho(d, inputs, !!x.changing);
+    if (forbidden([idea, words, ...people.map((p) => p.look)].join('\n'))) return bad(ADULTS);
+    const others = [];
+    for (const [i, id] of inputs.entries()) if (!people.some((p) => p.n === i + 1)) others.push({ n: i + 1, url: await seeable(id, true) });
+    const r = await writePrompt({ idea, people, others, changing, look: !changing && !!x.look, shape: SHAPES.includes(x.shape) ? x.shape : '16:9' }, await getSettings());
+    if (r.refused) return bad(ADULTS);
+    return json({ prompt: r.prompt.slice(0, MAX_WORDS) });
+  }
+
   // Paint something.
   if (method === 'POST' && !c) {
-    const x = await request.json().catch(() => ({}));
+    let x = await request.json().catch(() => ({}));
     if (!env.VENICE_API_KEY) return bad('The Venice key has not been added in Cloudflare yet.', 503);
+    // Correcting a picture: the words come from the mistakes that were ticked.
+    if (x.fixOf) {
+      const old = await one(d, Number(x.fixOf) || 0);
+      if (old?.status !== 'done') return bad('That picture is no longer there.', 404);
+      const picks = old.check.problems.filter((p, i) => Array.isArray(x.picks) && x.picks.includes(i));
+      const extra = String(x.extra ?? '').trim().slice(0, 1000);
+      if (!picks.length && !extra) return bad('Tick at least one mistake, or say what to fix.');
+      // A character who came out wrong needs their own picture beside it.
+      const refs = [];
+      const fixes = [];
+      for (const p of picks) {
+        const face = p.likeness ? await d.prepare("SELECT s.art_id FROM st_art_people s JOIN st_art a ON a.id = s.art_id WHERE s.id = ?1 AND a.status = 'done'").bind(p.likeness).first() : null;
+        if (face && face.art_id !== old.id && !refs.includes(face.art_id) && refs.length < MAX_INPUTS - 1) refs.push(face.art_id);
+        fixes.push(fixLine(p, face && refs.includes(face.art_id) ? refs.indexOf(face.art_id) + 2 : 0));
+      }
+      if (extra) fixes.push(extra);
+      // The numbers of the pictures change, so the first request uses names instead.
+      const asked = old.idea || old.people.reduce((t, p) => t.replace(new RegExp(`\\bpicture ${p.n}\\b`, 'gi'), `${p.name}'s picture`), old.prompt);
+      x = { prompt: fixWords(fixes), inputs: [old.id, ...refs], changing: true, size: old.size, shape: 'auto', idea: asked, check: x.check };
+    }
     const prompt = String(x.prompt ?? '').trim();
+    const idea = String(x.idea ?? '').trim().slice(0, MAX_WORDS);
     if (!prompt) return bad('Say what to paint first.');
     if (prompt.length > MAX_WORDS) return bad(`That is too long by ${(prompt.length - MAX_WORDS).toLocaleString()} characters.`);
-    const inputs = [...new Set((Array.isArray(x.inputs) ? x.inputs : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-    if (inputs.length > MAX_INPUTS) return bad(`Use ${MAX_INPUTS} pictures at most.`);
+    const { error, inputs, words } = await startingPictures(d, x.inputs);
+    if (error) return bad(error);
+    const missing = missingPicture(prompt, inputs.length);
+    if (missing) return bad(`Your words mention picture ${missing}, but ${inputs.length ? `only ${inputs.length} ${inputs.length === 1 ? 'is' : 'are'}` : 'no picture is'} attached. Add it, or take those words out.`);
+    const { people, changing } = await whoIsWho(d, inputs, !!x.changing);
     const size = Object.hasOwn(PRICES.sizes, String(x.size)) ? x.size : '2K';
-    const shape = SHAPES.includes(x.shape) ? x.shape : inputs.length ? 'auto' : '16:9';
-    let words = prompt;
-    for (const id of inputs) {
-      const from = await d.prepare("SELECT prompt, kind FROM st_art WHERE id = ?1 AND status = 'done'").bind(id).first();
-      if (!from) return bad('One of the pictures you started from has been deleted. Remove it and try again.');
-      if (from.kind === 'paint') words += `\n${from.prompt}`;
-    }
-    if (forbidden(words)) return bad('This room only paints adults in anything sexual or nude. Change the words and try again.');
+    const shape = SHAPES.includes(x.shape) ? x.shape : changing ? 'auto' : '16:9';
+    if (forbidden([prompt, idea, words, ...people.map((p) => p.look)].join('\n'))) return bad(ADULTS);
     await dropStale(d);
     const busy = await d.prepare("SELECT COUNT(*) AS n FROM st_art WHERE status = 'painting'").first();
     if (busy.n >= MAX_AT_ONCE) return bad(`${MAX_AT_ONCE} pictures are already being painted. Wait for one to finish.`, 409);
     const row = await d.prepare(`INSERT INTO st_art (kind, status, prompt, look, shape, size, inputs, created) VALUES ('paint', 'painting', ?1, ?2, ?3, ?4, ?5, ?6) RETURNING id`)
-      .bind(prompt, x.look && !inputs.length ? 1 : 0, shape, size, JSON.stringify(inputs), Date.now()).first();
+      .bind(prompt, x.look && !changing ? 1 : 0, shape, size, JSON.stringify(inputs), Date.now()).first();
     try {
-      const started = await env.STORYTELLER.get(env.STORYTELLER.idFromName(`art:${row.id}`)).fetch('https://storyteller/paint', { method: 'POST', body: JSON.stringify({ artId: row.id }) });
-      if (!started.ok) throw new Error(`The painter did not start (${started.status}).`);
+      await d.prepare('INSERT INTO st_art_notes (art_id, idea, people, changing, checking) VALUES (?1, ?2, ?3, ?4, ?5)')
+        .bind(row.id, idea, JSON.stringify(people), changing ? 1 : 0, x.check ? 'wanted' : '').run();
+      await startWorker(row.id);
     } catch (err) {
       await fail(row.id, err?.message || err);
     }
@@ -252,6 +422,17 @@ export async function artRoom(method, c, e, { request, url, d }) {
     if (url.searchParams.get('save')) headers['content-disposition'] = `attachment; filename="icetear-art-${art.id}.${mime.split('/')[1].replace('jpeg', 'jpg')}"`;
     return new Response(bytes, { headers });
   }
+  // Look a picture over, again or for the first time.
+  if (method === 'POST' && e === 'check') {
+    const now = await one(d, art.id);
+    if (now.status !== 'done' || now.kind !== 'paint') return bad('Only finished paintings can be checked.');
+    if (now.check.status !== 'wanted' && now.check.status !== 'checking') {
+      await d.prepare(`INSERT INTO st_art_notes (art_id, checking, checked) VALUES (?1, 'wanted', ?2)
+        ON CONFLICT (art_id) DO UPDATE SET checking = 'wanted', report = '{}', checked = ?2`).bind(art.id, Date.now()).run();
+      await startWorker(art.id, 'check');
+    }
+    return json({ picture: await one(d, art.id) });
+  }
   // The page makes a small copy of each picture, so the wall opens quickly on a phone.
   if (method === 'POST' && e === 'thumb') {
     const form = await request.formData();
@@ -265,15 +446,21 @@ export async function artRoom(method, c, e, { request, url, d }) {
   }
   if (method === 'DELETE' && !e) {
     if (art.status === 'painting' && Date.now() - art.created < STALE_MS) return bad('This one is still being painted. Wait for it to finish first.', 409);
+    const face = await d.prepare('SELECT name FROM st_art_people WHERE art_id = ?1').bind(art.id).first();
+    if (face) return bad(`This is the saved picture of ${face.name}. Give ${face.name} another picture first, or remove them from your characters.`, 409);
     await remove(d, art.id);
     return json({ ok: true });
   }
   return bad('Unknown request.', 404);
 }
 
-const one = async (d, id) => tidy(await d.prepare(`SELECT ${COLUMNS} FROM st_art a WHERE a.id = ?1`).bind(id).first());
+const one = async (d, id) => {
+  const row = await d.prepare(`SELECT ${COLUMNS} FROM ${TABLES} WHERE a.id = ?1`).bind(id).first();
+  return row ? tidy(row) : null;
+};
 
 const remove = (d, id) => d.batch([
   d.prepare('DELETE FROM st_art_data WHERE art_id = ?1').bind(id),
+  d.prepare('DELETE FROM st_art_notes WHERE art_id = ?1').bind(id),
   d.prepare('DELETE FROM st_art WHERE id = ?1').bind(id),
 ]);

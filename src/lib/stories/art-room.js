@@ -1,5 +1,9 @@
 // The Art tab on the Stories admin page: paint a new picture from words, or
 // add pictures and say what to change. The server side is art.js.
+//
+// Three helpers sit around the painting. Saved characters attach their own
+// picture when they are named. The prompt writer turns a rough idea into a
+// prompt. The checker lists mistakes in a finished picture, to be fixed.
 
 const API = '/api/stories/admin/art';
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -9,6 +13,22 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const SHAPES = [['16:9', 'Wide 16:9, for clips'], ['21:9', 'Extra wide 21:9'], ['3:2', 'Landscape 3:2'], ['1:1', 'Square'], ['2:3', 'Portrait 2:3'], ['9:16', 'Tall 9:16, phone screen']];
 const SIZES = [['1K', 'Small, for quick tries'], ['2K', 'Large, for clips'], ['4K', 'Largest, for print']];
 const DRAFT = 'boi_art_words';
+const WROTE = 'boi_art_wrote';   // { idea, prompt }: the author's words, and what the writer made of them
+const NOCHECK = 'boi_art_nocheck';
+const TITLES = new Set(['captain', 'high', 'queen', 'king', 'lady', 'lord', 'sir', 'baron', 'prince', 'princess', 'emperor', 'empress', 'the', 'old', 'young']);
+
+const wordsOf = (t) => String(t || '').toLowerCase().split(/[^\p{L}\p{N}']+/u).map((w) => w.replace(/'s$|'$/, '')).filter(Boolean);
+/** Whether a text names a character, by their whole name or their first. */
+function named(text, name) {
+  const first = wordsOf(name).find((w) => w.length > 2 && !TITLES.has(w));
+  return !!first && wordsOf(text).includes(first);
+}
+/** Whether a text is still mostly what the prompt writer wrote. */
+function stillTheSame(text, wrote) {
+  const was = new Set(wordsOf(wrote));
+  const now = new Set(wordsOf(text));
+  return was.size > 0 && [...was].filter((w) => now.has(w)).length >= was.size * 0.4;
+}
 
 export function artRoom({ call, myr }) {
   let info = null;        // prices, limits and whether the key is there
@@ -18,17 +38,32 @@ export function artRoom({ call, myr }) {
   let shapeChosen = false; // true once the shape was picked by hand
   let polling = false;
   let opened = false;
+  let people = [];        // saved characters: { id, name, look, picture }
+  let changing = false;   // picture 1 is being changed, not used for a new scene
+  let own = new Set();    // pictures the page attached by itself, because a name was typed
+  let refused = new Set(); // and ones that were then taken out by hand
+  let idea = '';          // the author's own words, once the writer has turned them into a prompt
+  let wrote = '';         // what the writer made of them
+  let viewing = null;     // the picture that is open, so its check can be shown when it arrives
 
   const pic = (p, what) => `${API}/${p.id}/${what}`;
   const rm = (usd) => `RM${(usd * myr).toFixed(2)}`;
-  const find = (id) => pictures.find((p) => p.id === id);
+  const find = (id) => pictures.find((p) => p.id === id) || people.find((x) => x.picture?.id === id)?.picture;
+  const personIn = (p) => people.find((x) => x.picture?.id === p?.id);
+  // A new scene, with or without saved characters, rather than a change to picture 1.
+  const isScene = () => !inputs.length || (!changing && !!personIn(inputs[0]));
+  const most = () => info?.maxInputs ?? 6;
 
   // ---- the form ----
 
   function start() {
     $('#aSize').innerHTML = SIZES.map(([v, t]) => `<option value="${v}" ${v === '2K' ? 'selected' : ''}>${t}</option>`).join('');
     $('#aText').value = localStorage.getItem(DRAFT) || '';
-    $('#aText').oninput = () => localStorage.setItem(DRAFT, $('#aText').value);
+    try { ({ idea = '', prompt: wrote = '' } = JSON.parse(localStorage.getItem(WROTE)) || {}); } catch { /* nothing kept */ }
+    $('#aText').oninput = typed;
+    $('#aWrite').onclick = write;
+    $('#aCheck').checked = !localStorage.getItem(NOCHECK);
+    $('#aCheck').onchange = () => ($('#aCheck').checked ? localStorage.removeItem(NOCHECK) : localStorage.setItem(NOCHECK, '1'));
     $('#aText').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); go(); } });
     $('#aShape').onchange = () => { shapeChosen = true; };
     $('#aSize').onchange = showPrice;
@@ -48,34 +83,193 @@ export function artRoom({ call, myr }) {
     const btn = $('#aGo');
     const p = info?.prices;
     const cost = p ? p.sizes[$('#aSize').value] + p.perPicture * inputs.length : null;
-    btn.textContent = `${inputs.length ? 'Change it' : 'Paint it'}${cost ? ` · about ${rm(cost)}` : ''}`;
+    btn.textContent = `${isScene() ? 'Paint it' : 'Change it'}${cost ? ` · about ${rm(cost)}` : ''}`;
+  }
+
+  // ---- saved characters ----
+
+  function showPeople() {
+    $('#aPeople').innerHTML = people.map((x) => `<button class="aperson${inputs.some((p) => p.id === x.picture?.id) ? ' on' : ''}" data-who="${x.id}">${x.picture ? `<span><img src="${esc(pic(x.picture, x.picture.has_thumb ? 'thumb' : 'picture'))}" alt="" /></span>` : ''}${esc(x.name)}</button>`).join('')
+      + '<button class="aperson new" data-who="">+ Save a character</button>';
+    $$('[data-who]', $('#aPeople')).forEach((b) => (b.onclick = () => openPerson(people.find((x) => x.id === Number(b.dataset.who)) || null)));
+    $('#aPeopleHelp').textContent = people.length ? 'Write a character\'s name in your words and their picture is attached by itself.'
+      : 'Save a character once, with a picture, and they look the same every time you use their name.';
+  }
+
+  // Attach the characters who are named, and let go of the ones who no longer are.
+  function attachNamed() {
+    const text = `${$('#aText').value}\n${idea}`;
+    const before = inputs.map((p) => p.id).join();
+    for (const x of people) {
+      const p = x.picture;
+      if (!p || p.status !== 'done') continue;
+      const here = inputs.some((i) => i.id === p.id);
+      if (named(text, x.name)) {
+        if (!here && !changing && !refused.has(p.id) && inputs.length < most()) { inputs.push(p); own.add(p.id); }
+      } else {
+        refused.delete(p.id);
+        if (here && own.has(p.id)) { inputs = inputs.filter((i) => i.id !== p.id); own.delete(p.id); }
+      }
+    }
+    if (inputs.map((p) => p.id).join() !== before) showInputs();
+  }
+
+  function typed() {
+    const text = $('#aText').value;
+    localStorage.setItem(DRAFT, text);
+    // Something new has been written over the writer's prompt.
+    if (idea && !stillTheSame(text, wrote)) keepIdea('', '');
+    attachNamed();
+  }
+
+  function openPerson(x, from) {
+    let picture = from || x?.picture || null;
+    const el = sheet('Character', `
+      <h3>${x ? esc(x.name) : 'Save a character'}</h3>
+      <div class="aface"><img alt="" hidden /><div><button class="btn small" data-do="pick">Choose a picture</button><input type="file" accept="image/*" hidden /><p class="muted" style="margin-top:8px;font-size:13px">One clear picture of them alone, head to toe, works best. A painted character, never a photo of a real person.</p></div></div>
+      <label for="pName">Name</label><input type="text" id="pName" maxlength="60" value="${esc(x?.name || '')}" placeholder="For example: Hannarial Icetear" />
+      <label for="pLook">What they look like</label><textarea id="pLook" rows="6" maxlength="1200" placeholder="Leave this empty and it is written for you from the picture.">${esc(x?.look || '')}</textarea>
+      <p class="err" data-err role="status"></p>
+      <div class="actions">
+        ${x ? '<button class="btn small ghost" data-do="drop">Remove from characters</button><button class="btn small" data-do="use">Use in this picture</button>' : ''}
+        <button class="btn small" data-do="close">Close</button>
+        <button class="btn small blood" data-do="save">Save</button>
+      </div>`);
+    const tell = (t) => { if (el.isConnected) $('[data-err]', el).textContent = t; };
+    const img = $('.aface img', el);
+    const showFace = () => { img.hidden = !picture; if (picture) img.src = pic(picture, picture.has_thumb ? 'thumb' : 'picture'); $('[data-do="pick"]', el).textContent = picture ? 'Choose another picture' : 'Choose a picture'; };
+    showFace();
+    const file = $('input[type=file]', el);
+    file.onchange = async () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      tell('Adding the picture…');
+      try { picture = await addFile(f); showFace(); tell(''); } catch (e) { tell(e.message); }
+    };
+    el.act = async (what, btn) => {
+      if (what === 'pick') return file.click();
+      if (what === 'use') { el.close(); return use(x.picture, false); }
+      if (what === 'drop') {
+        if (!confirm(`Remove ${x.name} from your characters? The picture stays on the wall.`)) return;
+        try {
+          await call(`admin/art/people/${x.id}`, { method: 'DELETE' });
+          people = people.filter((y) => y.id !== x.id);
+          inputs = inputs.filter((p) => !(p.id === x.picture?.id && own.has(p.id)));
+          showInputs();
+          el.close();
+        } catch (e) { tell(e.message); }
+        return;
+      }
+      if (what !== 'save') return;
+      const name = $('#pName', el).value.trim();
+      const look = $('#pLook', el).value.trim();
+      if (!picture) return tell('Choose a picture of them first.');
+      if (!name) { $('#pName', el).focus(); return tell('Give them a name.'); }
+      btn.disabled = true;
+      tell(look ? 'Saving…' : 'Saving, and writing down what they look like. This takes a few seconds…');
+      try {
+        const r = await call('admin/art/people', { body: { id: x?.id, name, look, artId: picture.id } });
+        const old = x?.picture?.id;
+        x = r.person;
+        if (old && old !== x.picture.id) { inputs = inputs.filter((p) => p.id !== old); own.delete(old); }
+        people = people.filter((y) => y.id !== x.id).concat(x).sort((a, b) => a.name.localeCompare(b.name));
+        showPeople();
+        attachNamed();
+        showInputs();
+        if (!r.wrote && !r.error) return el.close();
+        if (el.isConnected) $('#pLook', el).value = x.look;
+        tell(r.wrote ? 'Saved. Read the description, correct anything that is wrong, then press Save again.' : `Saved, but the description could not be written (${r.error}). You can type one yourself.`);
+      } catch (e) { tell(e.message); } finally { btn.disabled = false; }
+    };
+  }
+
+  // ---- the prompt writer ----
+
+  function keepIdea(words, prompt) {
+    idea = words;
+    wrote = prompt;
+    if (idea) localStorage.setItem(WROTE, JSON.stringify({ idea, prompt }));
+    else localStorage.removeItem(WROTE);
+    showIdea();
+  }
+
+  function showIdea() {
+    const cost = info ? ` · about ${rm(info.helpCost.write)}` : '';
+    $('#aWrite').textContent = `${idea ? 'Write it again' : 'Write the prompt for me'}${cost}`;
+    $('#aWriteHelp').innerHTML = idea ? `Written from your words: "${esc(idea.length > 140 ? `${idea.slice(0, 140)}…` : idea)}". Change anything you like. <button class="alink" id="aBack">Put my words back</button>`
+      : 'Type a rough idea above, then press this. You can read and change the prompt before paying to paint it.';
+    const back = $('#aBack');
+    if (back) back.onclick = () => { setWords(idea); keepIdea('', ''); attachNamed(); };
+  }
+
+  function setWords(text) {
+    $('#aText').value = text;
+    localStorage.setItem(DRAFT, text);
+  }
+
+  async function write() {
+    const btn = $('#aWrite');
+    const box = $('#aText');
+    const text = box.value.trim();
+    if (btn.disabled) return;
+    if (!text) { say('Type your idea first, in your own words.'); box.focus(); return; }
+    // Pressed again without changing anything: start over from the first idea.
+    const from = idea && text === wrote ? idea : text;
+    attachNamed();
+    btn.disabled = box.readOnly = $('#aGo').disabled = true;
+    btn.textContent = 'Writing…';
+    say('');
+    try {
+      const { prompt } = await call('admin/art/write', { body: { idea: from, inputs: inputs.map((p) => p.id), changing, look: $('#aLook').checked, shape: $('#aShape').value } });
+      setWords(prompt);
+      keepIdea(from, prompt);
+      box.scrollTop = 0;
+    } catch (e) { say(e.message); } finally {
+      btn.disabled = box.readOnly = false;
+      $('#aGo').disabled = !info?.ready;
+      showIdea();
+    }
   }
 
   function showInputs() {
-    $('#aInputs').innerHTML = inputs.map((p, i) => `<div class="ain"><img src="${esc(p.has_thumb ? pic(p, 'thumb') : pic(p, 'picture'))}" alt="Picture ${i + 1}" /><span>${i + 1}</span>
+    $('#aInputs').innerHTML = inputs.map((p, i) => `<div class="ain"><img src="${esc(p.has_thumb ? pic(p, 'thumb') : pic(p, 'picture'))}" alt="Picture ${i + 1}" /><span>${i + 1}</span>${personIn(p) && !(changing && i === 0) ? `<em>${esc(personIn(p).name)}</em>` : ''}
       <button data-out="${p.id}" aria-label="Remove picture ${i + 1}" title="Remove">×</button></div>`).join('');
-    $$('[data-out]', $('#aInputs')).forEach((b) => (b.onclick = () => { inputs = inputs.filter((p) => p.id !== Number(b.dataset.out)); showInputs(); }));
+    $$('[data-out]', $('#aInputs')).forEach((b) => (b.onclick = () => {
+      const id = Number(b.dataset.out);
+      if (inputs[0]?.id === id) changing = false;
+      inputs = inputs.filter((p) => p.id !== id);
+      own.delete(id);
+      refused.add(id);
+      showInputs();
+    }));
     const n = inputs.length;
-    $('#aHelp').textContent = !n ? 'Painting something new. To change a picture or keep a character looking the same, add pictures first.'
+    if (!n) changing = false;
+    const scene = isScene();
+    $('#aHelp').textContent = !n ? 'Painting something new. To change a picture, add it first.'
+      : scene ? 'Painting a new scene with the characters above. Say what is happening and where.'
       : n === 1 ? 'Say what to change in this picture, or describe a new scene with the same character.'
         : 'Picture 1 is the one being changed. The others are references. Call them "picture 1", "picture 2" and so on in your words.';
-    $('#aText').placeholder = n ? 'For example: make it night, with snow falling and blood on her blade…' : 'For example: a lone elven captain on a burning wall at dusk, sword drawn…';
-    $('#aLookRow').hidden = n > 0;
-    $('#aAdd').hidden = n >= (info?.maxInputs ?? 6);
+    $('#aText').placeholder = !scene ? 'For example: make it night, with snow falling and blood on her blade…' : 'For example: a lone elven captain on a burning wall at dusk, sword drawn…';
+    $('#aLookRow').hidden = !scene;
+    $('#aAdd').hidden = n >= most();
     // Changing a picture keeps its own shape, unless another was picked.
     const was = $('#aShape').value;
-    $('#aShape').innerHTML = (n ? '<option value="auto">Same shape as picture 1</option>' : '') + SHAPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-    if (shapeChosen && (was !== 'auto' || n)) $('#aShape').value = was;
-    else { shapeChosen = false; $('#aShape').value = n ? 'auto' : '16:9'; }
+    $('#aShape').innerHTML = (scene ? '' : '<option value="auto">Same shape as picture 1</option>') + SHAPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+    if (shapeChosen && (was !== 'auto' || !scene)) $('#aShape').value = was;
+    else { shapeChosen = false; $('#aShape').value = scene ? '16:9' : 'auto'; }
     showPrice();
+    showPeople();
   }
 
   function use(p, alone) {
-    if (alone) inputs = [p];
+    if (alone) { inputs = [p]; changing = true; own.clear(); }
     else if (!inputs.some((x) => x.id === p.id)) {
-      if (inputs.length >= (info?.maxInputs ?? 6)) { say(`Use ${info?.maxInputs ?? 6} pictures at most.`); return; }
+      if (inputs.length >= most()) { say(`Use ${most()} pictures at most.`); return; }
       inputs.push(p);
     }
+    own.delete(p.id);
+    refused.delete(p.id);
     showInputs();
     say('');
     $('#aBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -89,10 +283,11 @@ export function artRoom({ call, myr }) {
     const prompt = $('#aText').value.trim();
     if (btn.disabled) return;
     if (!prompt) { say('Say what to paint first.'); $('#aText').focus(); return; }
+    attachNamed();
     btn.disabled = true;
     say('');
     try {
-      const { picture } = await call('admin/art', { body: { prompt, shape: $('#aShape').value, size: $('#aSize').value, look: $('#aLook').checked, inputs: inputs.map((p) => p.id) } });
+      const { picture } = await call('admin/art', { body: { prompt, shape: $('#aShape').value, size: $('#aSize').value, look: $('#aLook').checked, inputs: inputs.map((p) => p.id), changing, idea, check: $('#aCheck').checked } });
       pictures.unshift(picture);
       showWall();
       poll();
@@ -121,22 +316,26 @@ export function artRoom({ call, myr }) {
     return { blob, width: cv.width, height: cv.height };
   }
 
+  async function addFile(file) {
+    const bmp = await createImageBitmap(file).catch(() => { throw new Error('That file is not a picture this browser can read.'); });
+    const big = await draw(bmp, 2048, 0.92);
+    const form = new FormData();
+    form.append('file', big.blob, file.name || 'picture.jpg');
+    form.append('width', big.width);
+    form.append('height', big.height);
+    const { picture } = await call('admin/art/upload', { form });
+    await smallCopy(picture, bmp, big.width, big.height);
+    pictures.unshift(picture);
+    showWall();
+    return picture;
+  }
+
   async function upload(file) {
-    if (inputs.length >= (info?.maxInputs ?? 6)) return;
+    if (inputs.length >= most()) return;
     say('Adding the picture…');
     try {
-      const bmp = await createImageBitmap(file).catch(() => { throw new Error('That file is not a picture this browser can read.'); });
-      const big = await draw(bmp, 2048, 0.92);
-      const form = new FormData();
-      form.append('file', big.blob, file.name || 'picture.jpg');
-      form.append('width', big.width);
-      form.append('height', big.height);
-      const { picture } = await call('admin/art/upload', { form });
-      await smallCopy(picture, bmp, big.width, big.height);
-      pictures.unshift(picture);
-      inputs.push(picture);
+      inputs.push(await addFile(file));
       showInputs();
-      showWall();
       say('');
     } catch (e) {
       say(e.message);
@@ -172,13 +371,17 @@ export function artRoom({ call, myr }) {
     try {
       const data = await call(`admin/art${older && pictures.length ? `?before=${pictures.at(-1).id}` : ''}`);
       info = data;
+      people = data.people;
       more = data.more;
       pictures = older ? pictures.concat(data.pictures) : data.pictures;
       $('#aSetup').hidden = data.ready;
       $('#aGo').disabled = !data.ready;
       $('#aLookText').textContent = data.look;
       $('#aSum').textContent = data.n ? `${data.n} ${data.n === 1 ? 'picture' : 'pictures'}, ${(data.bytes / 1048576).toFixed(0)} MB. About ${rm(data.spent)} spent on painting.` : '';
+      $('#aCheckHelp').textContent = `About ${rm(data.helpCost.check)} a picture, from your OpenRouter credit. Nothing is corrected until you say so.`;
       showInputs();
+      attachNamed();
+      showIdea();
       showWall();
       if (!older) credit();
       pictures.filter((p) => p.status === 'done' && !p.has_thumb).slice(0, 6).forEach(finishOff);
@@ -193,11 +396,16 @@ export function artRoom({ call, myr }) {
     $('#aCredit').textContent = r?.left != null ? `Venice credit left: ${rm(r.left)} (US$${r.left.toFixed(2)})` : r?.error || '';
   }
 
+  const looking = (p) => p.check?.status === 'wanted' || p.check?.status === 'checking';
+  const badge = (p) => (looking(p) ? '<em>Looking for mistakes…</em>'
+    : p.check?.status !== 'done' ? ''
+      : p.check.problems.length ? `<em class="todo">${p.check.problems.length} to look at</em>` : '<em>No mistakes found</em>');
+
   function tile(p) {
     const label = p.kind === 'upload' ? 'Uploaded' : p.prompt;
-    if (p.status === 'painting') return `<div class="atile wait" data-id="${p.id}"><div><b>${p.inputs.length ? 'Changing it…' : 'Painting…'}</b><small>Up to a minute or so. You can leave this page.</small></div></div>`;
+    if (p.status === 'painting') return `<div class="atile wait" data-id="${p.id}"><div><b>${p.changing ? 'Changing it…' : 'Painting…'}</b><small>Up to a minute or so. You can leave this page.</small></div></div>`;
     if (p.status === 'failed') return `<div class="atile bad" data-id="${p.id}"><div><b>Not painted</b><small>${esc(p.error)}</small><span><button data-again="${p.id}">Use these words again</button> <button data-bin="${p.id}">Remove</button></span></div></div>`;
-    return `<button class="atile" data-open="${p.id}" title="${esc(label.slice(0, 160))}"><img loading="lazy" src="${esc(pic(p, p.has_thumb ? 'thumb' : 'picture'))}" alt="${esc(label.slice(0, 160))}" />${p.kind === 'upload' ? '<i>Uploaded</i>' : ''}</button>`;
+    return `<button class="atile" data-open="${p.id}" title="${esc(label.slice(0, 160))}"><img loading="lazy" src="${esc(pic(p, p.has_thumb ? 'thumb' : 'picture'))}" alt="${esc(label.slice(0, 160))}" />${p.kind === 'upload' ? '<i>Uploaded</i>' : ''}${badge(p)}</button>`;
   }
 
   function showWall() {
@@ -215,6 +423,10 @@ export function artRoom({ call, myr }) {
     $('#aText').value = p.prompt;
     localStorage.setItem(DRAFT, p.prompt);
     inputs = p.inputs.map(find).filter((x) => x?.status === 'done');
+    changing = p.changing && inputs[0]?.id === p.inputs[0];
+    own.clear();
+    refused = new Set(people.map((x) => x.picture?.id).filter((id) => id && !p.inputs.includes(id)));
+    keepIdea(p.changing ? '' : p.idea, p.prompt);
     const lost = p.inputs.length - inputs.length;
     showInputs();
     if (p.shape) { $('#aShape').value = p.shape; shapeChosen = p.shape !== 'auto'; }
@@ -238,43 +450,107 @@ export function artRoom({ call, myr }) {
   }
 
   function openPicture(p) {
-    const back = document.activeElement;
-    const el = document.createElement('div');
-    el.className = 'sheet aview';
-    const about = p.kind === 'upload' ? 'Uploaded picture' : `${p.inputs.length ? 'Changed from another picture' : 'Painted from words'}, about ${rm(p.cost)}`;
-    el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Picture">
+    const about = p.kind === 'upload' ? 'Uploaded picture' : `${p.changing ? 'Changed from another picture' : p.people.length ? `Painted with ${esc(p.people.map((x) => x.name).join(' and '))}` : 'Painted from words'}, about ${rm(p.cost)}`;
+    const el = sheet('Picture', `
       <img src="${esc(pic(p, 'picture'))}" alt="${esc(p.kind === 'upload' ? 'Uploaded picture' : p.prompt.slice(0, 200))}" />
       <p class="muted">${about}${p.width ? ` · ${p.width} by ${p.height}` : ''} · ${new Date(p.created).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-      ${p.kind === 'paint' ? `<p class="awords">${esc(p.prompt)}</p>` : ''}
+      ${p.kind === 'paint' ? '<div class="acheck" data-check></div>' : ''}
+      ${p.kind === 'paint' ? `<p class="awords">${p.idea && p.idea !== p.prompt ? `${p.changing ? 'First asked for' : 'Your words'}: ${esc(p.idea)}\n\n` : ''}${esc(p.prompt)}</p>` : ''}
       <p class="err" data-err></p>
       <div class="actions">
         <button class="btn small ghost" data-do="bin">Delete</button>
         ${p.kind === 'paint' ? '<button class="btn small" data-do="again">Use these words again</button>' : ''}
+        ${personIn(p) ? '' : '<button class="btn small" data-do="person">Save as a character</button>'}
         <button class="btn small" data-do="add">Add as a reference</button>
         <a class="btn small" style="text-decoration:none;color:inherit" href="${esc(pic(p, 'picture'))}?save=1" download>Download</a>
         <button class="btn small blood" data-do="change">Change this picture</button>
         <button class="btn small" data-do="close">Close</button>
-      </div></div>`;
-    document.body.appendChild(el);
-    document.body.style.overflow = 'hidden';
-    const close = () => { el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); back?.isConnected && back.focus({ preventScroll: true }); };
-    const key = (ev) => { if (ev.key === 'Escape') close(); };
-    document.addEventListener('keydown', key);
-    $('[data-do="close"]', el).focus({ preventScroll: true });
-    el.onclick = async (ev) => {
-      if (ev.target === el) return close();
-      const what = ev.target.closest('[data-do]')?.dataset.do;
-      if (!what) return;
+      </div>`);
+    const tell = (t) => { $('[data-err]', el).textContent = t; };
+    viewing = { id: p.id, show: () => el.isConnected && showCheck(p, $('[data-check]', el)) };
+    if (p.kind === 'paint') viewing.show();
+    el.act = async (what, btn) => {
       if (what === 'bin') {
         if (!confirm('Delete this picture for good? This cannot be undone.')) return;
-        if (await bin(p)) close(); else $('[data-err]', el).textContent = $('#aErr').textContent;
+        if (await bin(p)) el.close(); else { tell($('#aErr').textContent); say(''); }
         return;
       }
-      close();
+      if (what === 'look') {
+        btn.disabled = true;
+        try {
+          Object.assign(p, (await call(`admin/art/${p.id}/check`, { method: 'POST' })).picture);
+          viewing?.show();
+          showWall();
+          poll();
+        } catch (e) { btn.disabled = false; tell(e.message); }
+        return;
+      }
+      if (what === 'fix') {
+        btn.disabled = true;
+        tell('');
+        try {
+          const picks = $$('[data-pick]', el).filter((c) => c.checked).map((c) => Number(c.dataset.pick));
+          const { picture } = await call('admin/art', { body: { fixOf: p.id, picks, extra: $('[data-extra]', el).value.trim(), check: $('#aCheck').checked } });
+          pictures.unshift(picture);
+          showWall();
+          poll();
+          el.close();
+          $('#aWall').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) { btn.disabled = false; tell(e.message); }
+        return;
+      }
+      el.close();
       if (what === 'change') use(p, true);
       if (what === 'add') use(p, false);
       if (what === 'again') again(p);
+      if (what === 'person') openPerson(null, p);
     };
+  }
+
+  // What the checker found in the open picture, and the button that corrects it.
+  function showCheck(p, box) {
+    const c = p.check;
+    if (looking(p)) { box.innerHTML = '<p class="muted">Looking for mistakes… This takes a few seconds.</p>'; return; }
+    const again = `<button class="btn small" data-do="look">${c.status ? 'Look again' : 'Look for mistakes'} · about ${rm(info.helpCost.check)}</button>`;
+    const list = c.problems.map((x, i) => `<label><input type="checkbox" data-pick="${i}" checked /> <span>${esc(x.what)}</span></label>`).join('');
+    const said = c.status === 'failed' ? `<p>${esc(c.error || 'The checker could not look at this one.')}</p>`
+      : c.status !== 'done' ? '<p class="muted">This picture has not been looked over for mistakes.</p>'
+        : c.problems.length ? `<p><b>What the checker noticed</b></p>${list}`
+          : `<p><b>The checker found no mistakes.</b>${c.good ? ` ${esc(c.good)}` : ''}</p>`;
+    box.innerHTML = `${said}
+      <input type="text" data-extra maxlength="1000" aria-label="Something else to fix" placeholder="${c.problems.length ? 'Anything else to fix? Say it here.' : 'See something wrong yourself? Say what to fix.'}" />
+      <div class="actions">${again}<button class="btn small blood" data-do="fix">Fix this</button></div>`;
+    const go = $('[data-do="fix"]', box);
+    const price = () => {
+      const picks = $$('[data-pick]', box).filter((x) => x.checked).map((x) => c.problems[Number(x.dataset.pick)]);
+      const refs = new Set(picks.map((x) => people.find((y) => y.id === x.likeness)?.picture?.id).filter((id) => id && id !== p.id)).size;
+      const usd = info.prices.sizes[p.size || '2K'] + info.prices.perPicture * Math.min(most(), 1 + refs);
+      go.disabled = !info.ready || (!picks.length && !$('[data-extra]', box).value.trim());
+      go.textContent = `Fix this · about ${rm(usd)}`;
+    };
+    box.oninput = price;
+    price();
+  }
+
+  // A window over the page. Buttons with data-do end up in el.act.
+  function sheet(label, html) {
+    const back = document.activeElement;
+    const el = document.createElement('div');
+    el.className = 'sheet aview';
+    el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${label}">${html}</div>`;
+    document.body.appendChild(el);
+    document.body.style.overflow = 'hidden';
+    const key = (ev) => { if (ev.key === 'Escape') el.close(); };
+    el.close = () => { el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); if (back?.isConnected) back.focus({ preventScroll: true }); };
+    document.addEventListener('keydown', key);
+    $('[data-do="close"]', el).focus({ preventScroll: true });
+    el.onclick = (ev) => {
+      if (ev.target === el) return el.close();
+      const btn = ev.target.closest('[data-do]');
+      if (!btn) return undefined;
+      return btn.dataset.do === 'close' ? el.close() : el.act?.(btn.dataset.do, btn);
+    };
+    return el;
   }
 
   // While something is being painted, ask every few seconds whether it is done.
@@ -283,7 +559,7 @@ export function artRoom({ call, myr }) {
     polling = true;
     let fails = 0;
     while (!document.hidden && fails < 20) {
-      const waiting = pictures.filter((p) => p.status === 'painting');
+      const waiting = pictures.filter((p) => p.status === 'painting' || looking(p));
       if (!waiting.length) break;
       await new Promise((r) => setTimeout(r, 3000));
       let changed = false;
@@ -291,13 +567,15 @@ export function artRoom({ call, myr }) {
         try {
           const { picture } = await call(`admin/art/${p.id}`);
           fails = 0;
-          if (picture.status === 'painting') continue;
-          Object.assign(p, picture);
+          if (picture.status === p.status && picture.check.status === p.check.status) continue;
+          const painted = p.status === 'painting' && picture.status !== 'painting';
+          Object.assign(p, picture, { has_thumb: p.has_thumb || picture.has_thumb });
           changed = true;
-          finishOff(p);
+          if (painted) { finishOff(p); credit(); }
+          if (viewing?.id === p.id) viewing.show();
         } catch { fails++; }
       }
-      if (changed) { showWall(); credit(); }
+      if (changed) showWall();
     }
     polling = false;
   }

@@ -46,8 +46,9 @@ async function call(body, purpose, timeoutMs) {
   return { text: typeof text === 'string' ? text : '', usage: data.usage ?? null };
 }
 
-export async function askText(model, messages, { maxTokens = 1500, temperature = 0.4, purpose, timeoutMs, backups } = {}) {
-  return call({ ...route(model, backups), messages, max_tokens: maxTokens, temperature }, purpose, timeoutMs);
+/** effort is how long a model that thinks before answering may think: low, medium or high. */
+export async function askText(model, messages, { maxTokens = 1500, temperature = 0.4, purpose, timeoutMs, backups, effort } = {}) {
+  return call({ ...route(model, backups), messages, max_tokens: maxTokens, temperature, ...(effort ? { reasoning: { effort } } : {}) }, purpose, timeoutMs);
 }
 
 /** Pull the first JSON object out of a reply, forgiving code fences and chatter. */
@@ -62,16 +63,16 @@ export function readJSON(text) {
   throw new Error('The model did not answer in readable JSON.');
 }
 
-export async function askJSON(model, messages, { maxTokens = 6000, temperature = 0.2, purpose } = {}) {
+export async function askJSON(model, messages, { maxTokens = 6000, temperature = 0.2, purpose, timeoutMs } = {}) {
   const body = { model, messages, max_tokens: maxTokens, temperature, response_format: { type: 'json_object' } };
   try {
-    const { text, usage } = await call(body, purpose);
+    const { text, usage } = await call(body, purpose, timeoutMs);
     return { data: readJSON(text), usage };
   } catch (e) {
     // Some models refuse the JSON switch outright. Ask once more without it.
     if (!/json|response_format/i.test(String(e.message))) throw e;
     delete body.response_format;
-    const { text, usage } = await call(body, purpose);
+    const { text, usage } = await call(body, purpose, timeoutMs);
     return { data: readJSON(text), usage };
   }
 }

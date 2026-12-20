@@ -19,6 +19,7 @@
 //   st_usage       every call to OpenRouter, with its model and cost
 //   st_writer_chats, st_writer_msgs  the writing room's conversations
 //   st_art, st_art_data  the art room's pictures, and the pictures themselves in pieces
+//   st_art_people, st_art_notes  its saved characters, and what was asked and found for each picture
 
 import { env } from 'cloudflare:workers';
 import { RULE_DEFAULTS } from './rules.js';
@@ -198,6 +199,28 @@ const SCHEMA = [
     seq INTEGER NOT NULL,
     data BLOB NOT NULL,
     PRIMARY KEY (art_id, kind, seq)
+  )`,
+  // The art room's saved characters: a name, how they look, and the picture
+  // on the wall that shows them.
+  `CREATE TABLE IF NOT EXISTS st_art_people (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    look TEXT NOT NULL DEFAULT '',
+    art_id INTEGER NOT NULL,
+    created INTEGER NOT NULL
+  )`,
+  // About each painted picture: the author's own words if the prompt writer
+  // turned them into the prompt (idea), which of its pictures were saved
+  // characters (people), whether picture 1 was being changed, and what the
+  // checker found (report). checking is '', 'wanted', 'checking', 'done' or 'failed'.
+  `CREATE TABLE IF NOT EXISTS st_art_notes (
+    art_id INTEGER PRIMARY KEY,
+    idea TEXT NOT NULL DEFAULT '',
+    people TEXT NOT NULL DEFAULT '[]',
+    changing INTEGER NOT NULL DEFAULT 0,
+    checking TEXT NOT NULL DEFAULT '',
+    report TEXT NOT NULL DEFAULT '{}',
+    checked INTEGER NOT NULL DEFAULT 0
   )`,
 ];
 
