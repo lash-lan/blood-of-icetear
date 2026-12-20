@@ -25,7 +25,7 @@ export const MAX_INPUTS = 6;
 const MAX_WORDS = 7500;         // characters. Venice stops at 10,000, and the look and the characters are added.
 const MAX_UPLOAD = 8_000_000;   // bytes. The page shrinks pictures well below this.
 const MAX_REQUEST = 30_000_000; // Venice refuses a whole request over 32 MB.
-const MAX_AT_ONCE = 4;
+export const MAX_AT_ONCE = 4;
 const PIECE = 1_400_000;        // bytes, safely under the database's limit for one row
 const PAINT_MS = 4 * 60 * 1000;
 const STALE_MS = 6 * 60 * 1000;
@@ -47,6 +47,7 @@ const bad = (msg, status = 400) => json({ error: msg }, status);
 const YOUNG = /\b(child|children|childlike|kids?|minors|under-?aged?|pre-?teens?|teens?|teenaged?|teenagers?|school ?(girl|boy)s?|(little|young) (girl|boy)s?|toddlers?|infants?|bab(y|ies)|loli\w*|shota\w*|([1-9]|1[0-7]|(thir|four|fif|six|seven)teen)[- ]?(years?[- ]?old|yo|y\/o))\b/i;
 const SEXUAL = /\b(nude|nudes|naked(?! (blades?|steel|swords?|edges?|flames?))|nudity|topless|undress\w*|unclothed|sex|sexy|sexual\w*|erotic\w*|porn\w*|nsfw|genitals?|nipples?|breasts?|penis|vagina|orgasm\w*|masturbat\w*|intercourse|rap(e|ed|ing)|lingerie|(without|no) cloth(es|ing))\b/i;
 export const forbidden = (text) => YOUNG.test(text) && SEXUAL.test(text);
+export const sexual = (text) => SEXUAL.test(text);
 
 // ---- keeping pictures -------------------------------------------------------
 
@@ -58,7 +59,7 @@ async function keep(id, kind, bytes) {
   }
 }
 
-async function fetchBytes(id, kind) {
+export async function fetchBytes(id, kind) {
   const d = db();
   const { results: seqs } = await d.prepare('SELECT seq FROM st_art_data WHERE art_id = ?1 AND kind = ?2 ORDER BY seq').bind(id, kind).all();
   const pieces = [];
@@ -130,7 +131,7 @@ async function whoIsWho(d, inputs, askedToChange) {
 const missingPicture = (text, n) => [...String(text).matchAll(/\bpictures? (\d{1,2})\b/gi)].map((m) => Number(m[1])).find((x) => x > n);
 
 // A picture still marked as being painted after this long has failed somehow.
-async function dropStale(d) {
+export async function dropStale(d) {
   await d.prepare("UPDATE st_art SET status = 'failed', error = 'This one never came back from Venice. Try it again.' WHERE status = 'painting' AND created < ?1")
     .bind(Date.now() - STALE_MS).run();
 }
@@ -152,8 +153,11 @@ async function whyNot(res) {
   return `Venice could not paint this one (${res.status})${said ? `: ${said.slice(0, 200)}` : '.'}`;
 }
 
-/** Paint one picture and keep it. Called once by the background worker, never twice, so nothing is paid for twice. */
-export async function paint(id) {
+/**
+ * Paint one picture and keep it. Called once by the background worker, never twice, so nothing is paid for twice.
+ * given: the pictures to start from and who is in them, { pictures, people }, when they are not on the wall (photos.js).
+ */
+export async function paint(id, given) {
   await ensure();
   const d = db();
   const art = await d.prepare("SELECT * FROM st_art WHERE id = ?1 AND status = 'painting'").bind(id).first();
@@ -161,7 +165,7 @@ export async function paint(id) {
   try {
     const key = env.VENICE_API_KEY;
     if (!key) throw new Error('The Venice key has not been added in Cloudflare yet.');
-    const inputs = parse(art.inputs, []);
+    const inputs = given?.pictures ?? parse(art.inputs, []);
     let path;
     let body;
     if (inputs.length) {
@@ -169,7 +173,7 @@ export async function paint(id) {
       let total = 0;
       const circled = await fetchBytes(id, 'mark');
       for (const [i, from] of inputs.entries()) {
-        const bytes = (i === 0 && circled) || await fetchBytes(from, 'out');
+        const bytes = given ? from : (i === 0 && circled) || await fetchBytes(from, 'out');
         if (!bytes) throw new Error('One of the pictures you started from has been deleted.');
         const text = toBase64(bytes);
         total += text.length;
@@ -178,7 +182,7 @@ export async function paint(id) {
       }
       path = '/image/multi-edit';
       const notes = await d.prepare('SELECT people, changing FROM st_art_notes WHERE art_id = ?1').bind(id).first();
-      const prompt = finalWords({ prompt: circled ? `${art.prompt}\n${CIRCLED}` : art.prompt, people: parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? lookFor(art.prompt) : '' });
+      const prompt = finalWords({ prompt: circled ? `${art.prompt}\n${CIRCLED}` : art.prompt, people: given?.people ?? parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? lookFor(art.prompt) : '' });
       body = { modelId: CHANGE, prompt, images, resolution: art.size, aspect_ratio: art.shape, output_format: 'jpeg', safe_mode: false };
     } else {
       path = '/image/generate';
@@ -240,8 +244,8 @@ export async function check(id) {
   await d.prepare('UPDATE st_art_notes SET checking = ?2, report = ?3, checked = ?4 WHERE art_id = ?1').bind(id, status, JSON.stringify(report), Date.now()).run();
 }
 
-const startWorker = async (id, only) => {
-  const started = await env.STORYTELLER.get(env.STORYTELLER.idFromName(`art:${id}`)).fetch('https://storyteller/paint', { method: 'POST', body: JSON.stringify({ artId: id, only }) });
+export const startWorker = async (id, only, photoId) => {
+  const started = await env.STORYTELLER.get(env.STORYTELLER.idFromName(`art:${id}`)).fetch('https://storyteller/paint', { method: 'POST', body: JSON.stringify({ artId: id, only, photoId }) });
   if (!started.ok) throw new Error(`The painter did not start (${started.status}).`);
 };
 
@@ -311,7 +315,8 @@ export async function artRoom(method, c, e, { request, url, d }) {
   if (method === 'GET' && !c) {
     await dropStale(d);
     const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
-    const { results } = await d.prepare(`SELECT ${COLUMNS} FROM ${TABLES} WHERE a.id < ?1 AND a.status != 'saving' ORDER BY a.id DESC LIMIT ${PAGE + 1}`).bind(before).all();
+    const { results } = await d.prepare(`SELECT ${COLUMNS} FROM ${TABLES} WHERE a.id < ?1 AND a.status != 'saving'
+      AND (a.status = 'done' OR NOT EXISTS (SELECT 1 FROM st_photos p WHERE p.art_id = a.id)) ORDER BY a.id DESC LIMIT ${PAGE + 1}`).bind(before).all();
     const sum = await d.prepare("SELECT COALESCE(SUM(cost), 0) AS spent, COALESCE(SUM(bytes), 0) AS bytes, COUNT(*) AS n FROM st_art WHERE status = 'done'").first();
     return json({ pictures: results.slice(0, PAGE).map(tidy), more: results.length > PAGE, ready: !!env.VENICE_API_KEY, prices: PRICES, maxInputs: MAX_INPUTS, look: LOOK, helpCost: HELP_COST, people: await allPeople(d), ...sum });
   }
@@ -481,7 +486,8 @@ const one = async (d, id) => {
   return row ? tidy(row) : null;
 };
 
-const remove = (d, id) => d.batch([
+export const remove = (d, id) => d.batch([
+  d.prepare('DELETE FROM st_photos WHERE art_id = ?1').bind(id),
   d.prepare('DELETE FROM st_art_data WHERE art_id = ?1').bind(id),
   d.prepare('DELETE FROM st_art_notes WHERE art_id = ?1').bind(id),
   d.prepare('DELETE FROM st_art WHERE id = ?1').bind(id),

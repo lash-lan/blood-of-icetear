@@ -20,6 +20,7 @@
 //   st_writer_chats, st_writer_msgs  the writing room's conversations
 //   st_art, st_art_data  the art room's pictures, and the pictures themselves in pieces
 //   st_art_people, st_art_notes  its saved characters, and what was asked and found for each picture
+//   st_photos      pictures of characters a player asked for in the middle of an adventure
 
 import { env } from 'cloudflare:workers';
 import { RULE_DEFAULTS } from './rules.js';
@@ -222,6 +223,21 @@ const SCHEMA = [
     report TEXT NOT NULL DEFAULT '{}',
     checked INTEGER NOT NULL DEFAULT 0
   )`,
+  // Pictures asked for in an adventure, "[photo of Hannarial]". ask is what stood
+  // in the brackets, line whatever else was sent with it, after_id the last
+  // line of the story before it, name who it turned out to be. The picture
+  // itself is in st_art, so it can be found in the art room as well.
+  `CREATE TABLE IF NOT EXISTS st_photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    art_id INTEGER NOT NULL,
+    after_id INTEGER NOT NULL DEFAULT 0,
+    line TEXT NOT NULL DEFAULT '',
+    ask TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    created INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS st_photos_session ON st_photos (session_id)`,
 ];
 
 let ready = false;

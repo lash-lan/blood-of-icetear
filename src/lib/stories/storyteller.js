@@ -7,7 +7,8 @@
 //           204 if nothing is being written (the app then reads what was saved)
 //   /write  the same as /start, for a writing-room conversation (writer.js)
 //   /paint  paint one picture for the art room and look it over afterwards,
-//           or only look it over (art.js). Nothing is streamed
+//           or only look it over (art.js). Also paints a character asked for
+//           in a story (photos.js). Nothing is streamed
 //
 // The reply itself is written from an "alarm", which Cloudflare runs to the
 // end (up to 15 minutes) even if nobody is watching, and runs again if its
@@ -19,6 +20,7 @@ import { foldIfNeeded } from './prompt.js';
 import { writeReply, NOTE, END } from './reply.js';
 import { writeAnswer } from './writer.js';
 import { paint, fail, check } from './art.js';
+import { dropOrphan, preparePhoto } from './photos.js';
 
 // A reply still marked as being written after this long has failed somehow.
 // It stops blocking new lines.
@@ -106,9 +108,9 @@ export class Storyteller extends DurableObject {
 
   // The art room: one worker per picture. The page looks in the database to
   // see when it is finished.
-  async paint({ artId, only }) {
+  async paint({ artId, only, photoId }) {
     if (await this.ctx.storage.get('job')) return Response.json({ ok: true });
-    await this.ctx.storage.put('job', { kind: 'art', artId, only, sent: false, created: Date.now() });
+    await this.ctx.storage.put('job', { kind: 'art', artId, only, photoId, sent: false, created: Date.now() });
     await this.ctx.storage.setAlarm(Date.now());
     return Response.json({ ok: true });
   }
@@ -121,8 +123,14 @@ export class Storyteller extends DurableObject {
       if (job.only === 'check') { /* it is already painted */ }
       else if (job.sent) await fail(job.artId, 'The server restarted while this was being painted. Try it again.');
       else {
+        // For a story, first work out who was asked for and how they look now.
+        let given;
+        if (job.photoId) {
+          try { given = await preparePhoto(job.photoId); } catch (e) { await fail(job.artId, e?.message || e); }
+        }
         await storage.put('job', { ...job, sent: true });
-        await paint(job.artId);
+        if (given || !job.photoId) await paint(job.artId, given);
+        if (job.photoId) await dropOrphan(job.photoId, job.artId);
       }
       // Only looks if a check was asked for, and only at a finished picture.
       await check(job.artId);

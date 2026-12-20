@@ -10,6 +10,7 @@ import { readChunk, buildDossier, readImage, mergeEntries, loreBody, KINDS } fro
 import { RULE_DEFAULTS, RULE_KEYS } from '../../../lib/stories/rules.js';
 import { storyPart } from '../../../lib/stories/checker.js';
 import { artRoom } from '../../../lib/stories/art.js';
+import { forgetPhotos, namesFor, photoRoutes, photosOf } from '../../../lib/stories/photos.js';
 
 import { env } from 'cloudflare:workers';
 
@@ -106,6 +107,7 @@ async function handle(method, { params, request, cookies, url }) {
     const sess = await d.prepare('SELECT * FROM st_sessions WHERE id = ?1 AND owner = ?2').bind(Number(b), owner).first();
     if (!sess) return bad('No such adventure.', 404);
     if (method === 'DELETE') {
+      await forgetPhotos(d, 'session_id = ?1', sess.id);
       await d.batch([
         d.prepare('DELETE FROM st_messages WHERE session_id = ?1').bind(sess.id),
         d.prepare('DELETE FROM st_scenes WHERE session_id = ?1').bind(sess.id),
@@ -118,12 +120,15 @@ async function handle(method, { params, request, cookies, url }) {
       const player = await d.prepare('SELECT * FROM st_players WHERE id = ?1').bind(sess.player_id).first();
       const ch = await d.prepare('SELECT * FROM st_characters WHERE id = ?1').bind(sess.character_id).first();
       const { results: messages } = await d.prepare('SELECT id, role, content FROM st_messages WHERE session_id = ?1 ORDER BY id').bind(sess.id).all();
+      const sheet = parse(player?.sheet, {});
       return json({
         adventure: { id: sess.id, title: sess.title, summary: storyPart(sess.summary) },
         character: ch ? publicCharacter(ch) : null,
-        sheet: parse(player?.sheet, {}),
+        sheet,
         background: parse(player?.background, {}),
         messages,
+        photos: await photosOf(d, sess.id),
+        names: await namesFor(d, sheet),
       });
     }
   }
@@ -143,6 +148,9 @@ async function handle(method, { params, request, cookies, url }) {
 
   if (method === 'POST' && a === 'chat') return chat(await body(request));
   if (method === 'GET' && a === 'chat' && b) return watch(b, url.searchParams.get('owner'));
+
+  // pictures of characters, asked for in brackets
+  if (a === 'photo') return photoRoutes(method, b, c, { request, url, d });
 
   // ---- everything below is the admin side ----
   if (a !== 'admin') return bad('Unknown request.', 404);
@@ -301,6 +309,7 @@ async function admin(method, b, c, e, { request, url, d }) {
 
   if (b === 'character' && c && method === 'DELETE') {
     const id = Number(c);
+    await forgetPhotos(d, 'session_id IN (SELECT id FROM st_sessions WHERE character_id = ?1)', id);
     await d.batch([
       d.prepare('DELETE FROM st_images WHERE character_id = ?1').bind(id),
       d.prepare('DELETE FROM st_links WHERE character_id = ?1').bind(id),

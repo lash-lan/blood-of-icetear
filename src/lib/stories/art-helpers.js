@@ -3,6 +3,7 @@
 //   writePrompt   turns a rough idea into the kind of prompt Seedream follows
 //   lookOver      compares a finished picture with what was asked for
 //   describeLook  describes a saved character from their picture
+//   writePhoto    writes the prompt for a character asked for in a story
 //
 // The rules below come from ByteDance's guide to Seedream 5.5 and from people
 // who use it every day: say what kind of picture it is first, then who, where,
@@ -39,11 +40,7 @@ export async function knownLook(name) {
 
 // ---- 1. the prompt writer ---------------------------------------------------
 
-const RULES = `You write prompts for Seedream 5.5, an image model, for the author of Blood of Icetear, a grim dark fantasy for adults. You get the author's rough idea, and you turn it into the prompt that gives the most accurate and most detailed picture of it.
-
-This is painted fantasy art. Battle, blood, gore, horror and nude adults can be part of it. Keep everything the author asks for, do not soften it, do not add warnings, and do not add gore or nudity they did not ask for. One limit: never anything nude or sexual with someone who is, or looks, under 18. If that is what is asked, answer with the single word REFUSED.
-
-How Seedream reads a prompt:
+const READS = `How Seedream reads a prompt:
 - It reads it as a brief, in plain full sentences, and gives the most weight to what comes first. Lists of keywords and praise such as "epic", "stunning", "masterpiece" or "8K" give it nothing to paint.
 - Whatever you leave out, it makes up. So decide everything that matters: the light, the camera, the materials, what each hand is doing.
 - Every phrase must be something a painter can put on the canvas. Turn a mood into what causes it: cruel becomes "lips pressed thin, chin raised, eyes half closed", moody becomes "one torch, black shadows, wet stone".
@@ -51,6 +48,14 @@ How Seedream reads a prompt:
 - It paints one frozen instant. Give each body one action, in calm physical words: where the weight is, what each hand holds, where the weapon starts and ends. Wild words such as "explosive", "whirling" or "flying everywhere" make it throw weapons and limbs about.
 - Say what is there rather than what is not: "both hands empty", "a bare stone floor".
 - Every sentence has to earn its place. Say each thing once.`;
+
+const RULES = `You write prompts for Seedream 5.5, an image model, for the author of Blood of Icetear, a grim dark fantasy for adults. You get the author's rough idea, and you turn it into the prompt that gives the most accurate and most detailed picture of it.
+
+This is painted fantasy art. Battle, blood, gore, horror and nude adults can be part of it. Keep everything the author asks for, do not soften it, do not add warnings, and do not add gore or nudity they did not ask for. One limit: never anything nude or sexual with someone who is, or looks, under 18. If that is what is asked, answer with the single word REFUSED.
+
+${READS}`;
+
+const WITH_PICTURE = `A character with a picture: the first time, call them "the woman in picture 1", or man or creature, with the right number. Say once that their face, hair, build, clothes, armour and weapons are exactly those of that picture, except for anything the author changes, and that they are lit by the light of this scene. The picture already shows how they look, and a second description would compete with it, so name only two of their most recognisable features and put your words into the pose, the expression, the place and what the scene does to their clothes and hair.`;
 
 const SCENE = `${RULES}
 
@@ -66,7 +71,7 @@ If the idea is a portrait or a character design, with nothing happening: a plain
 
 Keep every detail the author gave. Fill the gaps only with what things look like up close and around them: wear, stitching, folds, weather, expression, the ground. Do not add people, weapons, wounds, jewellery, magic, symbols or events that the author and the notes do not mention. If nobody mentioned a weapon, there is no weapon in the picture. Check that it is physically possible: everyone has two hands, and a blade has one path.
 
-A character with a picture: the first time, call them "the woman in picture 1", or man or creature, with the right number. Say once that their face, hair, build, clothes, armour and weapons are exactly those of that picture, except for anything the author changes, and that they are lit by the light of this scene. The picture already shows how they look, and a second description would compete with it, so name only two of their most recognisable features and put your words into the pose, the expression, the place and what the scene does to their clothes and hair.
+${WITH_PICTURE}
 A character without a picture: describe them fully, from the notes if there are any.
 Any other picture is a reference: say by number what is taken from it, and only that.`;
 
@@ -119,23 +124,80 @@ export async function writePrompt({ idea, people, others, changing, look, shape 
     ? [{ type: 'text', text: words }, ...shown.flatMap((o) => [{ type: 'text', text: `Picture ${o.n}:` }, { type: 'image_url', image_url: { url: o.url } }])]
     : words;
 
+  return finish(system, words, content, settings, 'Art room, writing a prompt');
+}
+
+/** Ask for a prompt. words is the request without its pictures, for a model that cannot see. */
+async function finish(system, words, content, settings, purpose) {
   let text = '';
   let why = '';
   try {
-    ({ text } = await askText(settings.visionModel, [system, { role: 'user', content }], { maxTokens: 4000, temperature: 0.5, purpose: 'Art room, writing a prompt', timeoutMs: WAIT_MS, effort: 'low' }));
+    ({ text } = await askText(settings.visionModel, [system, { role: 'user', content }], { maxTokens: 4000, temperature: 0.5, purpose, timeoutMs: WAIT_MS, effort: 'low' }));
   } catch (e) { why = e?.message || String(e); }
   text = plain(afterPlan(text));
   // Too dark for that model, or it is down: the storyteller model writes it
   // instead. It cannot see pictures, but it does not turn scenes away.
   if (!text || APOLOGY.test(text)) {
     try {
-      ({ text } = await askText(settings.rpModel, [system, { role: 'user', content: words }], { maxTokens: 1200, temperature: 0.5, purpose: 'Art room, writing a prompt', timeoutMs: WAIT_MS, backups: settings.backupModels }));
+      ({ text } = await askText(settings.rpModel, [system, { role: 'user', content: words }], { maxTokens: 1200, temperature: 0.5, purpose, timeoutMs: WAIT_MS, backups: settings.backupModels }));
     } catch (e) { why = e?.message || String(e); }
     text = plain(afterPlan(text));
   }
   if (/^\W*REFUSED\b/i.test(text)) return { refused: true };
   if (!text || APOLOGY.test(text)) throw new Error(`The prompt writer did not answer${why ? ` (${why.slice(0, 160)})` : ''}. Try again, or paint with your own words.`);
   return { prompt: text.replace(/^["“]([\s\S]*)["”]$/, '$1').trim() };
+}
+
+// A character asked for in the middle of a story, "[photo of Hannarial]".
+const PHOTO = `You write prompts for Seedream 5.5, an image model, for the author of Blood of Icetear, a grim dark fantasy for adults. The author is in the middle of playing out a story, and has asked to see someone in it. You get the request, where the story stands and what is known about that person, and you write the prompt for one painted picture of them, as they are at this point in the story.
+
+This is a character portrait. Everyone in it is fully dressed, and nothing in it is sexual, whatever the story has been about.
+
+${READS}
+
+Write one picture, in 150 to 230 words and never more than 280, as four short paragraphs, in this order:
+1. One sentence on what kind of picture this is, how much of the person it shows and what they are doing. For example: "An upright character portrait of an elven woman from the knees up, standing in a torchlit stone hall with her arms crossed." Show them from the knees up unless the request asks for the face, the whole body or something else.
+2. The person: the expression, where they are looking, the stance, what each hand is doing, what they wear and carry, and what the story has left on them, such as mud, snow or blood. Their whole face is clear and turned towards us or nearly so, unless the request says otherwise.
+3. The place: the ground or floor, what stands behind them, the weather. Simple, and further away than they are. Then the light: what it comes from, which side, hard or soft, warm or cold, and where it falls on the face.
+4. The camera: eye level, how far away, 85mm for a face or 50mm for a figure, with the whole head inside the frame and space above it. Then the four or five materials that matter most here and how each looks close up. The face is the sharpest part.
+End with one short line of what to leave out, at most five things that could really creep in, such as "No text, no extra people, no extra weapons."
+
+What to take from where:
+- The request counts most. Whatever it says about the pose, the clothes, the place or the mood is followed to the letter.
+- Face, hair, eyes, ears, build and skin come from their picture or the notes, and never change.
+- The story decides the moment: where they are, the weather, the hour, what they are wearing if it says so, and how they feel towards the player. Use only what is true at the very end of it. What has been taken off, washed off, healed or left behind since is gone.
+- If the story does not say what they wear, they wear what their picture or the notes show. Without either, they wear what fits their work and the group they belong to, with that group's colours clearly showing, such as a crimson cloak for a Red Ranger.
+- Elves do not show their age. Silver or white hair on an elf is only a colour, never a sign of age.
+- Only the people who were asked for are in the picture. The player's character is not in it unless they were asked for.
+- Where neither the story nor the notes say something, choose the plain answer, not a striking one. Do not add wounds, jewellery, magic, symbols, animals or weapons that nobody mentioned.
+
+${WITH_PICTURE}
+A character without a picture: describe them fully, from the story and the notes.`;
+
+// Left to itself, the writer turns every silver haired elf into an old woman.
+const LOOKS_OLD = /\b(?:elderly|aged|ageing|aging|wrinkl\w*|wizened|crone|hag|weathered|lined face|grey with age|looks? old|old(?:er)? (?:wo)?man|old(?:er)? elf)\b/i;
+const YOUTH = 'Their age: nobody has said they look old. If they are an elf, the prompt says they are a beautiful young adult who looks about twenty five, with smooth skin without lines.';
+
+/**
+ * Write the prompt for someone asked for in a story.
+ * people: [{ n, name, look, story }], n is 0 for someone without a picture.
+ */
+export async function writePhoto({ ask, people, scene, recent, summary, world, player, shape }, settings) {
+  const about = (p) => [`${p.name}${p.n ? `, shown in picture ${p.n}` : ', no picture'}`, p.look && `How they look: ${p.look}`, p.story && `In the story: ${p.story}`,
+    !p.n && !LOOKS_OLD.test(`${p.look}\n${p.story}\n${ask}`) && YOUTH].filter(Boolean).join('\n');
+  const words = [
+    `THE REQUEST\n${ask}`,
+    `THE SHAPE OF THE PICTURE\n${shape}`,
+    `WHO IT IS OF\n${people.map(about).join('\n\n')}`,
+    world ? `NOTES ABOUT THE GROUPS AND PLACES IN THIS STORY, for clothes, colours and surroundings\n${world}` : '',
+    summary ? `THE STORY BEFORE, IN SHORT. All of it is in the past\n${summary}` : '',
+    recent ? `THE STORY JUST NOW, oldest first. The picture shows the moment at its end\n${recent}` : '',
+    scene ? `THE SCENE RIGHT NOW\n${scene}` : '',
+    `${player} is the player's character.`,
+    'The painting style and the colours of the whole picture are added after your prompt, so leave those out. The colours of people and things still belong in it.',
+    ANSWER,
+  ].filter(Boolean).join('\n\n');
+  return finish({ role: 'system', content: PHOTO }, words, words, settings, 'Story photos, writing a prompt');
 }
 
 // ---- 2. what Seedream is finally given --------------------------------------

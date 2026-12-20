@@ -45,6 +45,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
 
   <script>
     import { fixSpeech } from '../../lib/stories/speech.js';
+    import { splitAsks } from '../../lib/stories/photo-ask.js';
+    import { namesIn } from '../../lib/stories/events.js';
 
     const API = '/api/stories/';
     const $ = (sel, root = document) => root.querySelector(sel);
@@ -295,6 +297,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
     async function showRoom(id) {
       const data = await call(`adventure/${id}?owner=${OWNER}`);
       room = { id, ...data, busy: false };
+      placePhotos(data.photos);
       document.body.style.overflow = 'hidden';
       const c = data.character || {};
       app.innerHTML = `
@@ -307,7 +310,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
           </header>
           <div class="log" id="log"><div class="inner" id="inner"></div></div>
           <div class="compose">
-            <p class="hint" id="hint">Write what you do or say. Put speech in quotes.</p>
+            <p class="hint" id="hint">Write what you do or say. Put speech in quotes. To see someone, ask in brackets: [photo of ${esc(String(c.name || 'her').split(' ')[0])}]</p>
             <div class="box">
               <textarea id="say" rows="1" placeholder="What do you do?" enterkeyhint="send"></textarea>
               <button class="btn blood" id="send" aria-label="Send">➤</button>
@@ -323,6 +326,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       };
       $('#send').onclick = send;
       $('#menuBtn').onclick = openMenu;
+      $('#inner').onclick = photoTapped;
+      watchPhotos();
       // A reply may still be being written from before the app was closed or
       // reloaded: pick it up. A brand new adventure gets its opening scene.
       if (data.messages.at(-1)?.role !== 'assistant') stream({ resume: true });
@@ -332,9 +337,12 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       const inner = $('#inner');
       const msgs = room.messages;
       inner.innerHTML = (room.adventure.summary ? `<div class="msg story" style="opacity:.6;font-size:16px"><p><em>Earlier in the story:</em> ${esc(room.adventure.summary.slice(0, 600))}${room.adventure.summary.length > 600 ? "…" : ""}</p></div>` : '') +
-        msgs.map((m, i) => m.role === 'user'
+        msgs.map((m, i) => (m.role === 'user'
           ? `<div class="msg you">${esc(m.content)}</div>`
-          : `<div class="msg story">${storyHTML(m.content)}${i === msgs.length - 1 ? '<div class="tools"><button data-retry>Try a different reply</button></div>' : ''}</div>`).join('');
+          : `<div class="msg story">${storyHTML(m.content)}${i === msgs.length - 1 ? '<div class="tools"><button data-retry>Try a different reply</button></div>' : ''}</div>`)
+          + room.photos.filter((p) => p.at === i + 1).map(photoHTML).join('')).join('')
+        // These belong after the reply still to come, which is put in front of them.
+        + `<div id="later">${room.photos.filter((p) => p.at > msgs.length).map(photoHTML).join('')}</div>`;
       $('[data-retry]', inner) && ($('[data-retry]', inner).onclick = () => stream({ regenerate: true }));
       $('#hint').hidden = msgs.length > 4;
       scrollDown(true);
@@ -348,12 +356,124 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
 
     async function send() {
       const say = $('#say');
-      const text = say.value.trim();
-      if (!text || room.busy) return;
+      const typed = say.value.trim();
+      if (!typed || room.busy) return;
+      // "[photo of Hannarial]" goes to the painter, the rest to the storyteller.
+      const { rest: text, asks } = splitAsks(typed, peopleHere());
+      const mine = room;
+      let note = '';
       say.value = '';
       say.style.height = '';
-      room.messages.push({ role: 'user', content: text });
-      stream({ text });
+      if (asks.length) {
+        mine.busy = true;
+        $('#send').disabled = true;
+        const refused = [];
+        for (const ask of asks) {
+          try {
+            const { photo } = await call('photo', { body: { sessionId: mine.id, owner: OWNER, ask, line: text } });
+            mine.photos.push({ ...photo, at: afterReply(mine.messages.length + (text ? 1 : 0), !!text) });
+          } catch (e) { note = e.message; refused.push(`[${ask}]`); }
+        }
+        mine.busy = false;
+        if (room !== mine || !$('#say')) return;
+        $('#send').disabled = false;
+        // Put back what could not be asked for, to change and send again.
+        if (refused.length && !$('#say').value) $('#say').value = refused.join(' ');
+        watchPhotos();
+      }
+      if (text) {
+        room.messages.push({ role: 'user', content: text });
+        await stream({ text });
+      } else renderLog();
+      if (note && room === mine && $('#inner')) showNotice(note, false);
+    }
+
+    // =====================================================================
+    // Pictures of characters, asked for in brackets
+    // =====================================================================
+
+    // Everyone with a name: those the server knows, and those the story has
+    // named. Two capital words after "the" are a place or a group, not a person.
+    function peopleHere() {
+      const told = [room.adventure.summary, ...room.messages.map((m) => m.content)].join('\n');
+      const met = namesIn(told).filter((n) => !new RegExp(`\\bthe ${n}\\b`, 'i').test(told));
+      return [...room.names, ...met.map((name) => ({ name }))];
+    }
+
+    // How many lines of the story come before a picture. It never stands
+    // between the player's line and the reply to it.
+    const afterReply = (n, waiting) => (waiting || n === 0 || room.messages[n - 1]?.role === 'user' ? n + 1 : n);
+    function placePhotos(photos) {
+      room.photos = (photos || []).map((p) => ({ ...p, at: afterReply(room.messages.filter((m) => m.id <= p.afterId).length + (p.withLine ? 1 : 0), p.withLine) }));
+    }
+
+    const fileName = (p) => `${(p.name || 'Character').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.jpg`;
+    function photoHTML(p) {
+      const name = esc(p.name || '');
+      const src = `${API}photo/${p.id}/picture?owner=${OWNER}`;
+      const body = p.status === 'done'
+        ? `<figure><img src="${src}" alt="${name}" style="aspect-ratio:${esc(String(p.shape || '3:4').replace(':', ' / '))}" />
+            <figcaption><b>${name}</b><span><a class="btn small" href="${src}&save=1" download="${esc(fileName(p))}">Download</a><button class="btn small ghost" data-photo-do="remove">Remove</button></span></figcaption></figure>`
+        : p.status === 'failed'
+          ? `<div class="pwait bad"><b>${name ? `${name} was not painted` : 'Not painted'}</b><small>${esc(p.error)}</small><span><button class="btn small" data-photo-do="again">Try again</button><button class="btn small ghost" data-photo-do="remove">Remove</button></span></div>`
+          : `<div class="pwait"><b>Painting ${name || 'your picture'}…</b><small>About a minute. You can carry on with the story.</small></div>`;
+      return `<div class="photo" data-photo="${p.id}"><div class="msg you">[${esc(p.ask)}]</div>${body}</div>`;
+    }
+
+    // Only the picture itself is redrawn, so a reply being written is left alone.
+    function redraw(p) {
+      const el = $(`[data-photo="${p.id}"]`);
+      if (!el) return;
+      const log = $('#log');
+      const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+      el.outerHTML = photoHTML(p);
+      scrollDown(atEnd);
+    }
+
+    async function photoTapped(ev) {
+      const what = ev.target.closest('[data-photo-do]')?.dataset.photoDo;
+      const p = what && room.photos.find((x) => x.id === Number(ev.target.closest('[data-photo]').dataset.photo));
+      if (!p) return;
+      ev.target.disabled = true;
+      try {
+        if (what === 'again') {
+          const { photo } = await call(`photo/${p.id}/again?owner=${OWNER}`, { method: 'POST' });
+          Object.assign(p, photo);
+          redraw(p);
+          watchPhotos();
+        } else {
+          await call(`photo/${p.id}?owner=${OWNER}`, { method: 'DELETE' });
+          room.photos = room.photos.filter((x) => x !== p);
+          $(`[data-photo="${p.id}"]`)?.remove();
+        }
+      } catch (e) {
+        ev.target.disabled = false;
+        showNotice(e.message, false);
+      }
+    }
+
+    // While something is being painted, ask now and then whether it is ready.
+    let watching = false;
+    async function watchPhotos() {
+      if (watching) return;
+      watching = true;
+      const waiting = () => (room?.photos || []).filter((p) => p.status === 'painting');
+      try {
+        while (waiting().length) {
+          await pause(2500);
+          await onScreen();
+          for (const p of waiting()) {
+            const now = await fetch(`${API}photo/${p.id}?owner=${OWNER}`, { cache: 'no-store' }).catch(() => null);
+            if (now?.status === 401) { location.reload(); return; }
+            // Taken out of the story from somewhere else.
+            if (now?.status === 404) { room.photos = room.photos.filter((x) => x !== p); $(`[data-photo="${p.id}"]`)?.remove(); continue; }
+            const photo = now?.ok ? (await now.json().catch(() => ({}))).photo : null;
+            if (!photo || (photo.status === p.status && photo.name === p.name)) continue;
+            Object.assign(p, photo);
+            redraw(p);
+          }
+        }
+      } finally { watching = false; }
     }
 
     // Switching to another app mid-reply can drop the connection. The
@@ -385,7 +505,7 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       renderLog();
       const el = document.createElement('div');
       el.className = 'msg story cursor';
-      $('#inner').appendChild(el);
+      $('#later').before(el);
       scrollDown(true);
       let sent = resume; // once true, only watch: the line is never sent twice
       let note = '';     // the last notice from the server
@@ -504,6 +624,8 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
       let kept = false;
       if (fresh) {
         room.messages = fresh.messages;
+        placePhotos(fresh.photos);
+        watchPhotos();
         const last = room.messages.at(-1);
         waiting = !last || last.role === 'user';
         kept = room.messages.slice(-2).some((m) => m.role === 'user' && m.content === text);
@@ -558,7 +680,9 @@ Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
         if (m === 'retry') stream({ regenerate: true });
         if (m === 'undo') {
           await call('undo', { body: { sessionId: room.id, owner: OWNER } });
-          room.messages = (await call(`adventure/${room.id}?owner=${OWNER}`)).messages;
+          const fresh = await call(`adventure/${room.id}?owner=${OWNER}`);
+          room.messages = fresh.messages;
+          placePhotos(fresh.photos);
           renderLog();
         }
         if (m === 'delete') {
