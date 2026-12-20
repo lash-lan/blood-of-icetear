@@ -3,7 +3,8 @@
 //
 // Three helpers sit around the painting. Saved characters attach their own
 // picture when they are named. The prompt writer turns a rough idea into a
-// prompt. The checker lists mistakes in a finished picture, to be fixed.
+// prompt. The checker lists mistakes in a finished picture, to be fixed, and a
+// spot can be circled so the painter knows exactly where to look.
 
 const API = '/api/stories/admin/art';
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -15,6 +16,7 @@ const SIZES = [['1K', 'Small, for quick tries'], ['2K', 'Large, for clips'], ['4
 const DRAFT = 'boi_art_words';
 const WROTE = 'boi_art_wrote';   // { idea, prompt }: the author's words, and what the writer made of them
 const NOCHECK = 'boi_art_nocheck';
+const GREEN = '#00ff40';        // the circle: a colour these paintings never use
 const TITLES = new Set(['captain', 'high', 'queen', 'king', 'lady', 'lord', 'sir', 'baron', 'prince', 'princess', 'emperor', 'empress', 'the', 'old', 'young']);
 
 const wordsOf = (t) => String(t || '').toLowerCase().split(/[^\p{L}\p{N}']+/u).map((w) => w.replace(/'s$|'$/, '')).filter(Boolean);
@@ -452,9 +454,9 @@ export function artRoom({ call, myr }) {
   function openPicture(p) {
     const about = p.kind === 'upload' ? 'Uploaded picture' : `${p.changing ? 'Changed from another picture' : p.people.length ? `Painted with ${esc(p.people.map((x) => x.name).join(' and '))}` : 'Painted from words'}, about ${rm(p.cost)}`;
     const el = sheet('Picture', `
-      <img src="${esc(pic(p, 'picture'))}" alt="${esc(p.kind === 'upload' ? 'Uploaded picture' : p.prompt.slice(0, 200))}" />
+      <div class="amark"><img src="${esc(pic(p, 'picture'))}" alt="${esc(p.kind === 'upload' ? 'Uploaded picture' : p.prompt.slice(0, 200))}" /></div>
       <p class="muted">${about}${p.width ? ` · ${p.width} by ${p.height}` : ''} · ${new Date(p.created).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-      ${p.kind === 'paint' ? '<div class="acheck" data-check></div>' : ''}
+      <div class="acheck" data-check></div>
       ${p.kind === 'paint' ? `<p class="awords">${p.idea && p.idea !== p.prompt ? `${p.changing ? 'First asked for' : 'Your words'}: ${esc(p.idea)}\n\n` : ''}${esc(p.prompt)}</p>` : ''}
       <p class="err" data-err></p>
       <div class="actions">
@@ -462,13 +464,15 @@ export function artRoom({ call, myr }) {
         ${p.kind === 'paint' ? '<button class="btn small" data-do="again">Use these words again</button>' : ''}
         ${personIn(p) ? '' : '<button class="btn small" data-do="person">Save as a character</button>'}
         <button class="btn small" data-do="add">Add as a reference</button>
+        <button class="btn small" data-do="detail" ${info.ready ? '' : 'disabled'} title="Paints the same picture again in the largest size, with finer skin, hair, cloth and metal">Add fine detail · about ${rm(info.prices.sizes['4K'] + info.prices.perPicture)}</button>
         <a class="btn small" style="text-decoration:none;color:inherit" href="${esc(pic(p, 'picture'))}?save=1" download>Download</a>
         <button class="btn small blood" data-do="change">Change this picture</button>
         <button class="btn small" data-do="close">Close</button>
       </div>`);
     const tell = (t) => { $('[data-err]', el).textContent = t; };
-    viewing = { id: p.id, show: () => el.isConnected && showCheck(p, $('[data-check]', el)) };
-    if (p.kind === 'paint') viewing.show();
+    const circle = circler($('.amark', el));
+    viewing = { id: p.id, show: () => el.isConnected && showCheck(p, $('[data-check]', el), circle) };
+    viewing.show();
     el.act = async (what, btn) => {
       if (what === 'bin') {
         if (!confirm('Delete this picture for good? This cannot be undone.')) return;
@@ -485,12 +489,29 @@ export function artRoom({ call, myr }) {
         } catch (e) { btn.disabled = false; tell(e.message); }
         return;
       }
-      if (what === 'fix') {
+      if (what === 'circle') {
+        if (circle.on) circle.clear();
+        else {
+          circle.start();
+          // The circle is about the words, so nothing else is fixed unless it is ticked again.
+          $$('[data-pick]', el).forEach((c) => { c.checked = false; });
+          $('.amark', el).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        $('[data-check]', el).oninput();
+        return;
+      }
+      if (what === 'fix' || what === 'detail') {
         btn.disabled = true;
         tell('');
         try {
-          const picks = $$('[data-pick]', el).filter((c) => c.checked).map((c) => Number(c.dataset.pick));
-          const { picture } = await call('admin/art', { body: { fixOf: p.id, picks, extra: $('[data-extra]', el).value.trim(), check: $('#aCheck').checked } });
+          const body = { fixOf: p.id, check: $('#aCheck').checked };
+          if (what === 'detail') body.detail = true;
+          else {
+            body.picks = $$('[data-pick]', el).filter((c) => c.checked).map((c) => Number(c.dataset.pick));
+            body.extra = $('[data-extra]', el).value.trim();
+            if (circle.drawn) { await sendCircle(p, circle); body.circled = true; }
+          }
+          const { picture } = await call('admin/art', { body });
           pictures.unshift(picture);
           showWall();
           poll();
@@ -507,19 +528,79 @@ export function artRoom({ call, myr }) {
     };
   }
 
+  // Drawing around a spot on the open picture, with a finger or the mouse.
+  // Points are kept as parts of the width and height, so they fit any size.
+  function circler(frame) {
+    let lines = [];
+    let cv = null;
+    const trace = (ctx, w, h) => {
+      ctx.strokeStyle = GREEN;
+      ctx.lineWidth = Math.max(2, Math.max(w, h) * 0.006);
+      ctx.lineJoin = ctx.lineCap = 'round';
+      for (const line of lines) {
+        ctx.beginPath();
+        line.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * w, y * h));
+        ctx.closePath();
+        ctx.stroke();
+      }
+    };
+    const redraw = () => {
+      const r = cv.getBoundingClientRect();
+      const k = window.devicePixelRatio || 1;
+      cv.width = Math.round(r.width * k);
+      cv.height = Math.round(r.height * k);
+      trace(cv.getContext('2d'), cv.width, cv.height);
+    };
+    return {
+      get on() { return !!cv; },
+      get drawn() { return lines.some((l) => l.length > 2); },
+      trace,
+      changed: null,
+      start() {
+        cv = document.createElement('canvas');
+        cv.setAttribute('aria-label', 'Draw around the spot to fix');
+        frame.appendChild(cv);
+        redraw();
+        let line = null;
+        const at = (ev) => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height].map((v) => Math.min(1, Math.max(0, v))); };
+        cv.onpointerdown = (ev) => { ev.preventDefault(); cv.setPointerCapture(ev.pointerId); line = [at(ev)]; lines.push(line); };
+        cv.onpointermove = (ev) => { if (line) { line.push(at(ev)); redraw(); } };
+        cv.onpointerup = cv.onpointercancel = () => { line = null; lines = lines.filter((l) => l.length > 2); redraw(); this.changed?.(); };
+      },
+      clear() { cv?.remove(); cv = null; lines = []; },
+    };
+  }
+
+  // The full picture with the circle drawn on it, sent beside the original.
+  async function sendCircle(p, circle) {
+    const bmp = await createImageBitmap(await (await fetch(pic(p, 'picture'))).blob());
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width;
+    cv.height = bmp.height;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(bmp, 0, 0);
+    circle.trace(ctx, cv.width, cv.height);
+    const { blob } = await draw(cv, 4096, 0.9);
+    const form = new FormData();
+    form.append('file', blob, 'circled.jpg');
+    await call(`admin/art/${p.id}/mark`, { form });
+  }
+
   // What the checker found in the open picture, and the button that corrects it.
-  function showCheck(p, box) {
+  function showCheck(p, box, circle) {
     const c = p.check;
     if (looking(p)) { box.innerHTML = '<p class="muted">Looking for mistakes… This takes a few seconds.</p>'; return; }
     const again = `<button class="btn small" data-do="look">${c.status ? 'Look again' : 'Look for mistakes'} · about ${rm(info.helpCost.check)}</button>`;
     const list = c.problems.map((x, i) => `<label><input type="checkbox" data-pick="${i}" checked /> <span>${esc(x.what)}</span></label>`).join('');
-    const said = c.status === 'failed' ? `<p>${esc(c.error || 'The checker could not look at this one.')}</p>`
+    const said = p.kind === 'upload' ? '<p><b>Fix one spot</b></p>' : c.status === 'failed' ? `<p>${esc(c.error || 'The checker could not look at this one.')}</p>`
       : c.status !== 'done' ? '<p class="muted">This picture has not been looked over for mistakes.</p>'
         : c.problems.length ? `<p><b>What the checker noticed</b></p>${list}`
           : `<p><b>The checker found no mistakes.</b>${c.good ? ` ${esc(c.good)}` : ''}</p>`;
+    const asks = c.problems.length ? 'Anything else to fix? Say it here.' : 'See something wrong? Say what to fix.';
     box.innerHTML = `${said}
-      <input type="text" data-extra maxlength="1000" aria-label="Something else to fix" placeholder="${c.problems.length ? 'Anything else to fix? Say it here.' : 'See something wrong yourself? Say what to fix.'}" />
-      <div class="actions">${again}<button class="btn small blood" data-do="fix">Fix this</button></div>`;
+      <input type="text" data-extra maxlength="1000" aria-label="Something else to fix" placeholder="${asks}" />
+      <p class="muted" data-tip hidden></p>
+      <div class="actions">${p.kind === 'paint' ? again : ''}<button class="btn small" data-do="circle">Circle the spot</button><button class="btn small blood" data-do="fix">Fix this</button></div>`;
     const go = $('[data-do="fix"]', box);
     const price = () => {
       const picks = $$('[data-pick]', box).filter((x) => x.checked).map((x) => c.problems[Number(x.dataset.pick)]);
@@ -527,8 +608,14 @@ export function artRoom({ call, myr }) {
       const usd = info.prices.sizes[p.size || '2K'] + info.prices.perPicture * Math.min(most(), 1 + refs);
       go.disabled = !info.ready || (!picks.length && !$('[data-extra]', box).value.trim());
       go.textContent = `Fix this · about ${rm(usd)}`;
+      $('[data-do="circle"]', box).textContent = circle.on ? 'Remove the circle' : 'Circle the spot';
+      $('[data-extra]', box).placeholder = circle.on ? 'What should be there instead?' : asks;
+      const tip = $('[data-tip]', box);
+      tip.textContent = circle.on ? (circle.drawn ? 'Good. Now say what should be there, then press Fix this.' : 'Draw around the spot on the picture, with your finger or the mouse.')
+        : picks.length + ($('[data-extra]', box).value.trim() ? 1 : 0) > 2 ? 'Seedream is most exact with one or two corrections at a time. Fix the worst first, then the rest on the new picture.' : '';
+      tip.hidden = !tip.textContent;
     };
-    box.oninput = price;
+    box.oninput = circle.changed = price;
     price();
   }
 

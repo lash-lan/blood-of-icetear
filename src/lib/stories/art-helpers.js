@@ -4,8 +4,11 @@
 //   lookOver      compares a finished picture with what was asked for
 //   describeLook  describes a saved character from their picture
 //
-// Seedream's own guide says it follows short, precise sentences better than
-// long piles of description, so the writer is told to be exact, not lengthy.
+// The rules below come from ByteDance's guide to Seedream 5.5 and from people
+// who use it every day: say what kind of picture it is first, then who, where,
+// the light, the camera and the materials, each in its own plain sentence.
+// Whatever is left out, the model makes up. Past about 600 words it starts to
+// drop things.
 
 import { db, parse } from './db.js';
 import { askJSON, askText } from './llm.js';
@@ -13,7 +16,7 @@ import { relevantLore } from './prompt.js';
 import { loreBody } from './extract.js';
 
 // Roughly what one call costs, in US dollars, for the labels on the page.
-export const HELP_COST = { write: 0.0025, check: 0.005 };
+export const HELP_COST = { write: 0.004, check: 0.005 };
 const WAIT_MS = 90_000;
 
 // Plain punctuation, the way the author likes it, and no wrapping.
@@ -36,35 +39,48 @@ export async function knownLook(name) {
 
 // ---- 1. the prompt writer ---------------------------------------------------
 
-const RULES = `You write prompts for Seedream 5.5, an image model, for the author of Blood of Icetear, a grim dark fantasy for adults. You get the author's rough idea, and you turn it into the prompt that gives the most accurate picture of it.
+const RULES = `You write prompts for Seedream 5.5, an image model, for the author of Blood of Icetear, a grim dark fantasy for adults. You get the author's rough idea, and you turn it into the prompt that gives the most accurate and most detailed picture of it.
 
 This is painted fantasy art. Battle, blood, gore, horror and nude adults can be part of it. Keep everything the author asks for, do not soften it, do not add warnings, and do not add gore or nudity they did not ask for. One limit: never anything nude or sexual with someone who is, or looks, under 18. If that is what is asked, answer with the single word REFUSED.
 
 How Seedream reads a prompt:
-- It follows short, exact, natural sentences. Piled-up adjectives and long lists make it drop details or blend them together.
-- It is poor at "no", "not" and "without". Say what is there instead: "a bare stone floor", "both hands empty".
+- It reads it as a brief, in plain full sentences, and gives the most weight to what comes first. Lists of keywords and praise such as "epic", "stunning", "masterpiece" or "8K" give it nothing to paint.
+- Whatever you leave out, it makes up. So decide everything that matters: the light, the camera, the materials, what each hand is doing.
+- Every phrase must be something a painter can put on the canvas. Turn a mood into what causes it: cruel becomes "lips pressed thin, chin raised, eyes half closed", moody becomes "one torch, black shadows, wet stone".
 - It does not know names. Never use the name of a person, place or people. Say what they look like.
-- It paints one frozen instant. Choose that instant and describe it physically.`;
+- It paints one frozen instant. Give each body one action, in calm physical words: where the weight is, what each hand holds, where the weapon starts and ends. Wild words such as "explosive", "whirling" or "flying everywhere" make it throw weapons and limbs about.
+- Say what is there rather than what is not: "both hands empty", "a bare stone floor".
+- Every sentence has to earn its place. Say each thing once.`;
 
 const SCENE = `${RULES}
 
-Write one new scene, in 90 to 160 words, covering in this order:
-1. Open with the action itself, in one strong sentence. Then who is in it and how many of them, and what each body is doing: stance, which hand holds what, where the weapon is and what it touches, where they are looking. If something is cut, broken, thrown or falling, say exactly what state each part is in at that instant and where it is, for example "the head is completely separate, in the air, with a clear gap above the neck".
-2. Where each of them is in the frame, left or right, near or far, and how close and how high the camera is. Make it suit the shape of the picture.
-3. The place, the weather, and one hard light source with its direction.
-4. A simple background, with anything extra small and far away.
+Write one new picture, in 180 to 260 words and never more than 300, as four or five short paragraphs, in this order:
+1. One sentence on what kind of picture this is, how it is laid out and what is happening, made to suit its shape. For example: "A wide battle painting seen from knee height, a swordswoman on the left cutting the head from a dead soldier on the right."
+2. The people, the most important first, and how many there are. For each: what they are, build, face and expression, hair, then the stance, what each hand is doing, the weapon and what it touches, and where they are looking. Then what they wear, piece by piece. If something is cut, broken, thrown or falling, say exactly what state each part is in at that instant and where it is, for example "the head is completely separate, in the air, with a clear gap above the neck".
+3. The place: the ground under their feet, what stands behind them, the weather and what it does to them, such as snow caught in hair or mud on boots. Keep the background simple and further away. Then the light: what it comes from, which side, hard or soft, warm or cold, and where it falls on the faces and the metal. Their feet touch the ground and cast shadows on it.
+4. The camera: how high, how far away, the lens, such as 35mm for a wide scene, 50mm for a whole figure or 85mm for a face, where each person stands in the frame and what is cut off by its edges, if anything.
+5. The surfaces: name the four to six materials that matter most here and how each one looks close up, for example "the steel is dull with fine scratches along the edge", "the cloak is heavy wool with a frayed hem", "her skin shows pores and fine lines". Say which parts are sharpest, usually the faces and hands.
+End with one short line of what to leave out, at most five things that could really creep in, such as "No text, no extra people, no extra weapons."
 
-Keep every detail the author gave. Where they left a gap, choose the plainest thing that fits. Do not invent extra people, weapons, objects, magic or symbols. Check that it is physically possible: everyone has two hands, and a blade has one path.
+If the idea is a portrait or a character design, with nothing happening: a plain standing pose unless the author gave one, both hands visible, the whole figure from the top of the head to the soles inside the frame for a full body, and a plain background. Give most of the words to the person, from head to foot, each part with its material, its exact colour and its smaller pieces, such as buckles, stitching, straps and engraving. If skin has a colour or a tint, say that it is the same on the face, neck, arms and legs, and looks like living skin.
 
-A character with a picture: call them "the woman in picture 1", or man or creature, with the right number. Say once that their face, hair, clothes, armour and weapons are the same as in that picture, except for anything the author changes, and that the pose, place and light are new. Do not describe their outfit again in detail. Two or three of their most recognisable features are enough.
-A character without a picture: describe them in one sentence, from the notes if there are any.
-Any other picture is a reference: say by number what is taken from it.`;
+Keep every detail the author gave. Fill the gaps only with what things look like up close and around them: wear, stitching, folds, weather, expression, the ground. Do not add people, weapons, wounds, jewellery, magic, symbols or events that the author and the notes do not mention. If nobody mentioned a weapon, there is no weapon in the picture. Check that it is physically possible: everyone has two hands, and a blade has one path.
+
+A character with a picture: the first time, call them "the woman in picture 1", or man or creature, with the right number. Say once that their face, hair, build, clothes, armour and weapons are exactly those of that picture, except for anything the author changes, and that they are lit by the light of this scene. The picture already shows how they look, and a second description would compete with it, so name only two of their most recognisable features and put your words into the pose, the expression, the place and what the scene does to their clothes and hair.
+A character without a picture: describe them fully, from the notes if there are any.
+Any other picture is a reference: say by number what is taken from it, and only that.`;
 
 const CHANGE = `${RULES}
 
-The author is changing picture 1, which already exists. Write the instruction for the change, in 30 to 90 words. Say exactly what changes, where it is in the picture, and what it looks like afterwards. Then say that everything else in picture 1 stays exactly the same, naming the main things that must not move: the people, their faces and poses, the clothes, the background, the light, the colours and the painting style, leaving out whatever is being changed. Any other picture is a reference: say by number what is taken from it. Do not suggest changes the author did not ask for.`;
+The author is changing picture 1, which already exists. Write the instruction for the change, in 60 to 180 words:
+1. Start with "Using picture 1, change only" and then what changes, from what to what. Point to it by how it looks and where it is. Take the changes one at a time, each in its own sentence, and for each say what it looks like afterwards in detail: the material, the exact colour, the size, the smaller pieces, how it is fastened, and how the light of the picture falls on it. Where something is taken away, say what is there instead. If skin changes, say that it is the same on every part that shows and still looks like living skin, with pores and natural shadow.
+2. Then the list of what stays: "Keep" and the things that must not move, named one by one as they are in this picture: the face and expression, the hair, the pose, the hands, each piece of clothing and armour that does not change, the weapon, the background, the framing, the light, the colours and the brushwork. Leave out whatever is being changed. End it with "exactly as in picture 1, just as sharp and detailed".
+Any other picture is a reference: say by number what is taken from it. Do not suggest changes the author did not ask for.`;
 
-const ANSWER = 'Answer with the prompt only, as plain text. No title, no list, no quotation marks around it, no notes, no dashes and no semicolons.';
+// A short plan first. Writing down what has to be in the picture makes the
+// prompt leave less of it out. Only what follows the last PROMPT is used.
+const ANSWER = `First write PLAN on its own line, and under it, in under 70 words: every separate thing the author asked for, and any that seem to clash, with how you settle it. Then write PROMPT on its own line, and under it the prompt, as plain text. No headings inside it, no lists, no numbers in front of paragraphs, no quotation marks around it, no notes after it, no dashes and no semicolons.`;
+const afterPlan = (t) => t.split(/^[\s*#]*PROMPT[\s*:]*$/m).at(-1).replace(/^[\s*#]*PROMPT\s*\**:\s*\**/i, '').trim();
 
 // Some models answer an idea they dislike with an apology instead of a prompt.
 const APOLOGY = /^(i['’]?m sorry|i am sorry|sorry|i can(no|['’])t|i cannot|i['’]?m (unable|not able)|i won['’]?t|as an ai|unfortunately)/i;
@@ -94,7 +110,7 @@ export async function writePrompt({ idea, people, others, changing, look, shape 
     people.length ? `CHARACTERS WITH A PICTURE\n${people.map((p) => `Picture ${p.n} is ${p.name}. ${p.look}`).join('\n')}` : '',
     others.length ? `OTHER PICTURES THE AUTHOR ATTACHED\n${others.map((o) => `Picture ${o.n}${changing && o.n === 1 ? ', the one being changed' : ''}`).join('\n')}` : '',
     notes.length ? `NOTES FROM THE AUTHOR'S WORLD, for how people and places look. Use only what the idea needs.\n${notes.join('\n')}` : '',
-    look ? 'The painting style, colours and finish are added after your prompt, so leave them out.' : changing ? '' : 'Mention a painting style only if the author asked for one.',
+    look ? 'The painting style and the colours of the whole picture are added after your prompt, so leave those out. The colours of people and things still belong in it.' : changing ? '' : 'Mention a painting style only if the author asked for one.',
     ANSWER,
   ].filter(Boolean).join('\n\n');
   const system = { role: 'system', content: changing ? CHANGE : SCENE };
@@ -108,14 +124,14 @@ export async function writePrompt({ idea, people, others, changing, look, shape 
   try {
     ({ text } = await askText(settings.visionModel, [system, { role: 'user', content }], { maxTokens: 4000, temperature: 0.5, purpose: 'Art room, writing a prompt', timeoutMs: WAIT_MS, effort: 'low' }));
   } catch (e) { why = e?.message || String(e); }
-  text = plain(text);
+  text = plain(afterPlan(text));
   // Too dark for that model, or it is down: the storyteller model writes it
   // instead. It cannot see pictures, but it does not turn scenes away.
   if (!text || APOLOGY.test(text)) {
     try {
-      ({ text } = await askText(settings.rpModel, [system, { role: 'user', content: words }], { maxTokens: 700, temperature: 0.5, purpose: 'Art room, writing a prompt', timeoutMs: WAIT_MS, backups: settings.backupModels }));
+      ({ text } = await askText(settings.rpModel, [system, { role: 'user', content: words }], { maxTokens: 1200, temperature: 0.5, purpose: 'Art room, writing a prompt', timeoutMs: WAIT_MS, backups: settings.backupModels }));
     } catch (e) { why = e?.message || String(e); }
-    text = plain(text);
+    text = plain(afterPlan(text));
   }
   if (/^\W*REFUSED\b/i.test(text)) return { refused: true };
   if (!text || APOLOGY.test(text)) throw new Error(`The prompt writer did not answer${why ? ` (${why.slice(0, 160)})` : ''}. Try again, or paint with your own words.`);
@@ -124,23 +140,50 @@ export async function writePrompt({ idea, people, others, changing, look, shape 
 
 // ---- 2. what Seedream is finally given --------------------------------------
 
-/** The words for the painter: the prompt, plus who is who if it does not already say. */
+/**
+ * The words for the painter: the prompt, plus who is who if it does not
+ * already say. Seedream's own guide numbers the pictures "image 1" and so on.
+ */
 export function finalWords({ prompt, people, changing, look }) {
   const says = (n) => new RegExp(`\\bpicture ${n}\\b`, 'i').test(prompt);
   const who = people.filter((p) => !says(p.n)).map((p) => (changing
     ? `Picture ${p.n} is a portrait of ${p.name}, for reference. Use it only to get that character's face, hair, clothes, armour and weapons right.`
     : `${p.name} is the character in picture ${p.n}. Keep their face, hair, build, clothes, armour and weapons the same as in picture ${p.n} unless told otherwise.`));
   if (who.length && !changing) who.push(`${people.length === 1 ? `Picture ${people[0].n} only shows what the character looks like.` : `Pictures ${people.map((p) => p.n).join(', ')} only show what the characters look like.`} Use a new pose, a new place and new light.`);
-  return [who.join(' '), prompt, look].filter(Boolean).join('\n\n');
+  return [who.join(' '), prompt, look].filter(Boolean).join('\n\n').replace(/\bpicture (\d{1,2})\b/gi, 'image $1').replace(/\bpictures (?=\d)/gi, 'images ');
 }
 
 /** One mistake to correct. n is the picture of the character who did not look like themself. */
 export const fixLine = (p, n) => (n ? `${p.fix} Match the face, hair, clothes, armour and weapon of the character in picture ${n}.` : p.fix);
 
+// Half of a good correction is the list of what has to stay. Anything the
+// correction itself is about has to be left out of it, or the two fight.
+const STAYS = [
+  ['the faces and expressions', /\b(fac(e|es|ial)|eyes?|ears?|mouth|lips|teeth|nose|expression|likeness)\b/i],
+  ['the hair', /\b(hair|braids?|beard|fringe)\b/i],
+  ['the poses', /\b(pos(e|es|ing)|stance|stand(s|ing)?|sit(s|ting)?|kneel\w*|lean\w*|turn(s|ed|ing)?|rais\w*|bend\w*|bent)\b/i],
+  ['the hands', /\b(hands?|fingers?|thumbs?|grip\w*|hold\w*)\b/i],
+  ['the clothes and armour', /\b(cloth\w*|armou?r\w*|cloak|cape|boots?|gloves?|gauntlets?|belts?|pauldrons?|cuirass|shoulders?|sleeves?|skirt|dress|corset|shorts|trousers|helmet|circlet|crown|leather|strap\w*)\b/i],
+  ['the weapons', /\b(weapons?|swords?|blades?|daggers?|kni(fe|ves)|axes?|bows?|spears?|hilts?|shields?)\b/i],
+  ['the skin', /\b(skin|tint|tattoos?|scars?|wounds?)\b/i],
+  ['the background', /\b(background|sky|snow|rain|trees?|walls?|ground|floor|scenery)\b/i],
+  ['the light and the colours', /\b(lights?|lighting|lighter|lit|shadows?|darker|brighter|colou?rs?|tint\w*|glow\w*)\b/i],
+];
+
 /** The words for a correction, from the mistakes that were ticked. */
 export function fixWords(fixes) {
-  return `Correct only ${fixes.length === 1 ? 'this' : 'these'} in picture 1:\n${fixes.map((f, i) => `${i + 1}. ${f}`).join('\n')}\nKeep everything else in picture 1 exactly as it is: the same people, faces, poses, clothes, background, light, colours and brushwork.`;
+  const all = fixes.join(' ');
+  const stays = [...STAYS.filter(([, about]) => !about.test(all)).map(([thing]) => thing), 'the framing', 'the brushwork'];
+  return `Using picture 1, change only ${fixes.length === 1 ? 'this' : 'these things'}:\n${fixes.map((f, i) => (fixes.length === 1 ? f : `${i + 1}. ${f}`)).join('\n')}\nKeep ${stays.slice(0, -1).join(', ')} and ${stays.at(-1)} exactly as in picture 1, just as sharp and detailed. Nothing else changes.`;
 }
+
+/** Added while painting, when the author circled a spot on the picture. */
+export const CIRCLED = 'The bright green line drawn on picture 1 shows the spot to change. Change only what is inside it. The line itself is only a marker: remove it completely and paint what belongs underneath it.';
+
+/** The words for painting the same picture again with finer detail. */
+export const DETAIL = `Using picture 1, paint the same picture again with much finer detail. Keep the composition, the framing, the people, their faces, expressions, hair, poses, hands, clothes, armour, weapons, background, light and colours exactly as in picture 1, in the same painting style.
+Only the surfaces gain detail. Skin shows pores, fine lines and soft uneven colour. Hair separates into strands. Cloth shows its weave, seams and folds. Leather shows grain, creases and stitching. Metal shows small scratches, dents and worn edges. Stone and wood show grain and chips. Faces, hands and weapons are the sharpest, and the distance stays softer.
+Add no new objects, ornaments, marks or wounds. Skin stays matte and natural, never smooth plastic.`;
 
 // ---- 3. the picture checker -------------------------------------------------
 
@@ -150,7 +193,7 @@ First fill in "seen". Split the request into its separate claims, at most ten, t
 - Something asked for is missing, or is different: a person, an action, a wound, a weapon, the place, the weather, how many there are. If a head should be cut off and it is still joined to the neck, that is a mistake.
 - Bodies and objects that cannot be: extra, missing or melted fingers, an extra arm, a hand that is not holding what it should, a bent or doubled blade, a weapon passing through something it should not.
 - A character who does not match their own picture: the face, hair, ears, armour, clothes or weapon, unless the author or the painter's words asked for it to be different.
-- If a picture from before the change is given: something that changed although nobody asked for it.
+- If a picture from before the change is given: a change that was asked for and did not happen, or happened only in some places. Compare the same spot in both pictures for every single change, one by one, and compare the colour of the parts that should match. And something that changed although nobody asked for it.
 
 These are not mistakes: your own taste, the painting style, how violent or how naked it is, things the author never mentioned, tiny things nobody would notice, and anything you are unsure about. When both the author's request and the painter's words are given, the author's request is what counts. The painter's words add details the author never chose, such as which side someone stands on, their pose, what an enemy wears or what is in the background. Leave a difference there out of the list, unless it makes the request itself come out wrong. Never remark on violence or nudity. Only report what you can point to in THE RESULT. If it is right, return an empty list. Put the most important first, five at most, and never the same thing twice.
 

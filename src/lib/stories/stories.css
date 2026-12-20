@@ -244,6 +244,10 @@ button.atile:hover { border-color: #3c4352; }
 .aview { align-items: center; padding: 12px; overflow: auto; }
 .aview .panel { max-width: 1100px; max-height: calc(100dvh - 24px); border: 1px solid var(--edge); border-radius: 14px; }
 .aview img { display: block; max-width: 100%; max-height: 66dvh; margin: 0 auto 12px; border-radius: 8px; }
+.amark { position: relative; width: fit-content; max-width: 100%; margin: 0 auto 12px; }
+.aview .amark img { margin: 0; }
+.amark canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; cursor: crosshair; touch-action: none; }
+.acheck [data-tip] { margin-top: 8px; font-size: 14px; }
 .awords { margin-top: 8px; max-height: 18dvh; overflow: auto; white-space: pre-wrap; font-size: 14px; color: var(--ink2); }
 
 @media (max-width: 760px) {

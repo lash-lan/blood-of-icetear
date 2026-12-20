@@ -12,7 +12,7 @@
 
 import { env } from 'cloudflare:workers';
 import { db, ensure, getSettings, json, parse } from './db.js';
-import { HELP_COST, describeLook, finalWords, fixLine, fixWords, lookOver, writePrompt } from './art-helpers.js';
+import { CIRCLED, DETAIL, HELP_COST, describeLook, finalWords, fixLine, fixWords, lookOver, writePrompt } from './art-helpers.js';
 
 const VENICE = 'https://api.venice.ai/api/v1';
 const PAINT = 'seedream-v5-5';
@@ -33,7 +33,12 @@ const CHECK_STALE_MS = 4 * 60 * 1000;
 const PAGE = 24;
 
 // Added to a new scene when "Blood of Icetear look" is ticked.
-export const LOOK = 'Painted as a grim dark fantasy oil painting with visible brushwork and canvas texture. Materials differ from each other: dull scratched steel, matte wool, worn cracked leather, dry stone, real skin with pores. One hard light source, real weather, a low close camera, and something at stake. Muted charcoal, pewter and dark wine colours. Not glossy, not airbrushed, not a 3D render, no HDR, no bloom, no rim lighting, no lens flare, no glowing effects, no text, no signature.';
+export const LOOK = 'Painted as a grim dark fantasy oil painting, rich in fine detail, with visible brushwork and canvas texture. Every material looks different from the others: dull scratched steel, coarse matte wool, worn cracked leather, dry stone, real skin with pores. Muted charcoal, pewter and dark wine colours. Not glossy, not airbrushed, not a 3D render, no HDR, no bloom, no rim lighting, no lens flare, no glowing effects, no text, no signature.';
+
+// Only when the words say nothing about the camera. The prompt writer always
+// chooses one that suits the scene, and two different ones would fight.
+const CAMERA = 'One hard light source, real weather, and a low, close camera.';
+const lookFor = (words) => (/\b(camera|lens|\d{2,3} ?mm|close[- ]up|seen from)\b/i.test(words) ? LOOK : `${CAMERA} ${LOOK}`);
 
 const bad = (msg, status = 400) => json({ error: msg }, status);
 
@@ -162,8 +167,9 @@ export async function paint(id) {
     if (inputs.length) {
       const images = [];
       let total = 0;
-      for (const from of inputs) {
-        const bytes = await fetchBytes(from, 'out');
+      const circled = await fetchBytes(id, 'mark');
+      for (const [i, from] of inputs.entries()) {
+        const bytes = (i === 0 && circled) || await fetchBytes(from, 'out');
         if (!bytes) throw new Error('One of the pictures you started from has been deleted.');
         const text = toBase64(bytes);
         total += text.length;
@@ -172,12 +178,12 @@ export async function paint(id) {
       }
       path = '/image/multi-edit';
       const notes = await d.prepare('SELECT people, changing FROM st_art_notes WHERE art_id = ?1').bind(id).first();
-      const prompt = finalWords({ prompt: art.prompt, people: parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? LOOK : '' });
+      const prompt = finalWords({ prompt: circled ? `${art.prompt}\n${CIRCLED}` : art.prompt, people: parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? lookFor(art.prompt) : '' });
       body = { modelId: CHANGE, prompt, images, resolution: art.size, aspect_ratio: art.shape, output_format: 'jpeg', safe_mode: false };
     } else {
       path = '/image/generate';
       body = {
-        model: PAINT, prompt: art.look ? `${art.prompt}\n\n${LOOK}` : art.prompt, resolution: art.size, aspect_ratio: art.shape,
+        model: PAINT, prompt: art.look ? `${art.prompt}\n\n${lookFor(art.prompt)}` : art.prompt, resolution: art.size, aspect_ratio: art.shape,
         format: 'jpeg', return_binary: true, safe_mode: false, hide_watermark: true,
       };
     }
@@ -198,6 +204,7 @@ export async function paint(id) {
     const slow = e?.name === 'TimeoutError' || e?.name === 'AbortError';
     await fail(id, slow ? 'Seedream took too long and was stopped. Try again.' : e?.message || String(e));
   }
+  await d.prepare("DELETE FROM st_art_data WHERE art_id = ?1 AND kind = 'mark'").bind(id).run();
 }
 
 export async function fail(id, why) {
@@ -360,13 +367,15 @@ export async function artRoom(method, c, e, { request, url, d }) {
   if (method === 'POST' && !c) {
     let x = await request.json().catch(() => ({}));
     if (!env.VENICE_API_KEY) return bad('The Venice key has not been added in Cloudflare yet.', 503);
+    const { circled } = x;
     // Correcting a picture: the words come from the mistakes that were ticked.
+    // With detail, it is the same picture again, only larger and finer.
     if (x.fixOf) {
       const old = await one(d, Number(x.fixOf) || 0);
       if (old?.status !== 'done') return bad('That picture is no longer there.', 404);
       const picks = old.check.problems.filter((p, i) => Array.isArray(x.picks) && x.picks.includes(i));
       const extra = String(x.extra ?? '').trim().slice(0, 1000);
-      if (!picks.length && !extra) return bad('Tick at least one mistake, or say what to fix.');
+      if (!x.detail && !picks.length && !extra) return bad(circled ? 'Say what should change inside the circle.' : 'Tick at least one mistake, or say what to fix.');
       // A character who came out wrong needs their own picture beside it.
       const refs = [];
       const fixes = [];
@@ -377,8 +386,9 @@ export async function artRoom(method, c, e, { request, url, d }) {
       }
       if (extra) fixes.push(extra);
       // The numbers of the pictures change, so the first request uses names instead.
-      const asked = old.idea || old.people.reduce((t, p) => t.replace(new RegExp(`\\bpicture ${p.n}\\b`, 'gi'), `${p.name}'s picture`), old.prompt);
-      x = { prompt: fixWords(fixes), inputs: [old.id, ...refs], changing: true, size: old.size, shape: 'auto', idea: asked, check: x.check };
+      const asked = old.kind === 'upload' ? '' : old.idea || old.people.reduce((t, p) => t.replace(new RegExp(`\\bpicture ${p.n}\\b`, 'gi'), `${p.name}'s picture`), old.prompt);
+      x = x.detail ? { prompt: DETAIL, inputs: [old.id], changing: true, size: '4K', shape: 'auto', idea: asked, check: x.check }
+        : { prompt: fixWords(fixes), inputs: [old.id, ...refs], changing: true, size: old.size, shape: 'auto', idea: asked, check: x.check };
     }
     const prompt = String(x.prompt ?? '').trim();
     const idea = String(x.idea ?? '').trim().slice(0, MAX_WORDS);
@@ -400,6 +410,8 @@ export async function artRoom(method, c, e, { request, url, d }) {
     try {
       await d.prepare('INSERT INTO st_art_notes (art_id, idea, people, changing, checking) VALUES (?1, ?2, ?3, ?4, ?5)')
         .bind(row.id, idea, JSON.stringify(people), changing ? 1 : 0, x.check ? 'wanted' : '').run();
+      // The copy with the circle on it was sent just before, beside the picture itself.
+      if (circled) await d.prepare("UPDATE st_art_data SET art_id = ?2 WHERE art_id = ?1 AND kind = 'mark'").bind(inputs[0], row.id).run();
       await startWorker(row.id);
     } catch (err) {
       await fail(row.id, err?.message || err);
@@ -432,6 +444,16 @@ export async function artRoom(method, c, e, { request, url, d }) {
       await startWorker(art.id, 'check');
     }
     return json({ picture: await one(d, art.id) });
+  }
+  // A copy of the picture with a circle drawn around the spot to change.
+  if (method === 'POST' && e === 'mark') {
+    const file = (await request.formData()).get('file');
+    if (!file || typeof file === 'string') return bad('The circle was not sent.');
+    if (file.size > MAX_UPLOAD) return bad('That picture is too large to draw on.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (pictureType(bytes) !== 'image/jpeg') return bad('The copy with the circle has to be a JPEG.');
+    await keep(art.id, 'mark', bytes);
+    return json({ ok: true });
   }
   // The page makes a small copy of each picture, so the wall opens quickly on a phone.
   if (method === 'POST' && e === 'thumb') {
