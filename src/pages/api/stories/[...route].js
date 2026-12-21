@@ -185,7 +185,7 @@ async function chat(x) {
   if (!player || !character) return bad('This adventure has lost its character.', 410);
   return storyteller(session.id).fetch('https://storyteller/start', {
     method: 'POST',
-    body: JSON.stringify({ sessionId: session.id, text: s(x.text, 6000), begin: !!x.begin, regenerate: !!x.regenerate }),
+    body: JSON.stringify({ sessionId: session.id, text: s(x.text, 6000), begin: !!x.begin, regenerate: !!x.regenerate, edit: !!x.edit }),
   });
 }
 

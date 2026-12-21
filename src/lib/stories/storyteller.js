@@ -2,7 +2,8 @@
 // Cloudflare (a "Durable Object"). It writes each reply on its own clock, so
 // the reply no longer depends on the player's phone staying connected.
 //
-//   /start  save the player's line, begin the reply, and stream it back
+//   /start  save the player's line (or their change to the last one), begin
+//           the reply, and stream it back
 //   /watch  stream the reply being written, from its first word, or answer
 //           204 if nothing is being written (the app then reads what was saved)
 //   /write  the same as /start, for a writing-room conversation (writer.js)
@@ -43,7 +44,7 @@ export class Storyteller extends DurableObject {
     return new Response('Unknown request.', { status: 404 });
   }
 
-  async start({ sessionId, text, begin, regenerate }) {
+  async start({ sessionId, text, begin, regenerate, edit }) {
     const storage = this.ctx.storage;
     // Only one reply at a time. Checking and claiming happen together: nothing
     // else reaches this object between the two.
@@ -56,12 +57,25 @@ export class Storyteller extends DurableObject {
     try {
       await ensure();
       const d = db();
-      if (regenerate) {
-        const last = await d.prepare('SELECT id, role FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 1').bind(sessionId).first();
-        if (last?.role === 'assistant') await d.prepare('DELETE FROM st_messages WHERE id = ?1').bind(last.id).run();
-      }
-      if (text) {
-        await d.prepare("INSERT INTO st_messages (session_id, role, content, created) VALUES (?1, 'user', ?2, ?3)").bind(sessionId, text, Date.now()).run();
+      if (edit) {
+        // The player changed their last line. The reply to it goes, and the
+        // line is rewritten where it stands, so the pictures and the scene
+        // tied to it stay where they were. Lines already folded into the
+        // summary cannot be changed.
+        if (!text) throw new Error('the changed line is empty.');
+        const line = await d.prepare("SELECT m.id FROM st_messages m JOIN st_sessions s ON s.id = m.session_id WHERE m.session_id = ?1 AND m.role = 'user' AND m.id > s.summarized_upto ORDER BY m.id DESC LIMIT 1")
+          .bind(sessionId).first();
+        if (!line) throw new Error('there is no recent line of yours to change.');
+        await d.prepare('DELETE FROM st_messages WHERE session_id = ?1 AND id > ?2').bind(sessionId, line.id).run();
+        await d.prepare('UPDATE st_messages SET content = ?2 WHERE id = ?1').bind(line.id, text).run();
+      } else {
+        if (regenerate) {
+          const last = await d.prepare('SELECT id, role FROM st_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 1').bind(sessionId).first();
+          if (last?.role === 'assistant') await d.prepare('DELETE FROM st_messages WHERE id = ?1').bind(last.id).run();
+        }
+        if (text) {
+          await d.prepare("INSERT INTO st_messages (session_id, role, content, created) VALUES (?1, 'user', ?2, ?3)").bind(sessionId, text, Date.now()).run();
+        }
       }
       // Remember where the adventure stood, so a rerun after a server restart
       // can tell whether the reply was already saved.
