@@ -12,7 +12,7 @@
 
 import { env } from 'cloudflare:workers';
 import { db, ensure, getSettings, json, parse } from './db.js';
-import { CIRCLED, DETAIL, HELP_COST, describeLook, finalWords, fixLine, fixWords, lookOver, writePrompt } from './art-helpers.js';
+import { CIRCLED, DETAIL, HELP_COST, describeLook, finalWords, fixLine, fixWords, lookOver, rangerNote, writePrompt } from './art-helpers.js';
 
 const VENICE = 'https://api.venice.ai/api/v1';
 const PAINT = 'seedream-v5-5';
@@ -182,12 +182,13 @@ export async function paint(id, given) {
       }
       path = '/image/multi-edit';
       const notes = await d.prepare('SELECT people, changing FROM st_art_notes WHERE art_id = ?1').bind(id).first();
-      const prompt = finalWords({ prompt: circled ? `${art.prompt}\n${CIRCLED}` : art.prompt, people: given?.people ?? parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? lookFor(art.prompt) : '' });
+      const words = circled ? `${art.prompt}\n${CIRCLED}` : notes?.changing ? art.prompt : `${art.prompt}${rangerNote(art.prompt, true)}`;
+      const prompt = finalWords({ prompt: words, people: given?.people ?? parse(notes?.people, []), changing: !!notes?.changing, look: art.look ? lookFor(art.prompt) : '' });
       body = { modelId: CHANGE, prompt, images, resolution: art.size, aspect_ratio: art.shape, output_format: 'jpeg', safe_mode: false };
     } else {
       path = '/image/generate';
       body = {
-        model: PAINT, prompt: art.look ? `${art.prompt}\n\n${lookFor(art.prompt)}` : art.prompt, resolution: art.size, aspect_ratio: art.shape,
+        model: PAINT, prompt: `${art.prompt}${rangerNote(art.prompt, false)}${art.look ? `\n\n${lookFor(art.prompt)}` : ''}`, resolution: art.size, aspect_ratio: art.shape,
         format: 'jpeg', return_binary: true, safe_mode: false, hide_watermark: true,
       };
     }

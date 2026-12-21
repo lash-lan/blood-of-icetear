@@ -55,6 +55,23 @@ This is painted fantasy art. Battle, blood, gore, horror and nude adults can be 
 
 ${READS}`;
 
+// The author's own rules for how the Red Rangers look, December 2026. Given to
+// the prompt writers whenever the Rangers come up.
+const RANGERS = `HOW THE RED RANGERS LOOK, the author's own rules, for anyone in the picture who is a Red Ranger. Whatever the author or the request says about someone comes first.
+- The Red Rangers are elven women. Every one of them is hardened and strong, and also slender and beautiful because she is an elf: long lean muscle on a slim frame, toned arms, shoulders and legs, a fine elven face and a hard, steady look. Strong like a runner or a dancer, never bulky.
+- Elves do not show their age. Even a very old Ranger looks young, or at most in a youthful early middle age, about forty at the very most, and she is always beautiful, never wrinkled, stooped or frail.
+- What they wear, except for the leaders and the wardens: light and open, cut for speed, because moving fast is their greatest advantage. Arms and shoulders bare, thighs and much of the legs bare below a short skirt of leather strips or short fitted breeches, fitted crimson and dark leather, with light armour only where it guards the most, such as the chest, forearms, hips and shins, and soft boots. Fighting gear, practical and athletic.
+- The leaders and the wardens wear fuller armour that covers more of them. The leaders are the Captain, the High Warden, the Vice Captain and the Blade, Bow and Shadow Captains. The wardens serve under the High Warden.
+- Someone with a picture keeps the clothes in her picture, unless the author or the request changes them.`;
+const RANGERS_HERE = /\brangers?\b|\bthe reds\b/i;
+
+// The same rules for the painter, when the words name the Red Rangers, which
+// is what happens when the author paints with their own words.
+export function rangerNote(words, pictures) {
+  if (!/\bred rangers?\b/i.test(words)) return '';
+  return `\n\nWherever these words say Red Ranger, it means a slender, beautiful elven woman with long lean muscle, toned arms and legs and a hard, steady look, young looking whatever her age. Unless the words above say otherwise, she wears light, open fighting gear cut for speed: bare arms and shoulders, bare thighs below a short skirt of leather strips or short fitted breeches, fitted crimson and dark leather, light armour on the chest, forearms, hips and shins, and soft boots. A leader or a warden of the Red Rangers wears fuller armour instead.${pictures ? ' Anyone shown in a picture keeps the clothes from that picture.' : ''}`;
+}
+
 const WITH_PICTURE = `A character with a picture: the first time, call them "the woman in picture 1", or man or creature, with the right number. Say once that their face, hair, build, clothes, armour and weapons are exactly those of that picture, except for anything the author changes, and that they are lit by the light of this scene. The picture already shows how they look, and a second description would compete with it, so name only two of their most recognisable features and put your words into the pose, the expression, the place and what the scene does to their clothes and hair.`;
 
 const SCENE = `${RULES}
@@ -115,6 +132,7 @@ export async function writePrompt({ idea, people, others, changing, look, shape 
     people.length ? `CHARACTERS WITH A PICTURE\n${people.map((p) => `Picture ${p.n} is ${p.name}. ${p.look}`).join('\n')}` : '',
     others.length ? `OTHER PICTURES THE AUTHOR ATTACHED\n${others.map((o) => `Picture ${o.n}${changing && o.n === 1 ? ', the one being changed' : ''}`).join('\n')}` : '',
     notes.length ? `NOTES FROM THE AUTHOR'S WORLD, for how people and places look. Use only what the idea needs.\n${notes.join('\n')}` : '',
+    RANGERS_HERE.test([idea, ...notes, ...people.map((p) => p.look)].join('\n')) ? RANGERS : '',
     look ? 'The painting style and the colours of the whole picture are added after your prompt, so leave those out. The colours of people and things still belong in it.' : changing ? '' : 'Mention a painting style only if the author asked for one.',
     ANSWER,
   ].filter(Boolean).join('\n\n');
@@ -166,8 +184,8 @@ What to take from where:
 - The request counts most. Whatever it says about the pose, the clothes, the place or the mood is followed to the letter.
 - Face, hair, eyes, ears, build and skin come from their picture or the notes, and never change.
 - The story decides the moment: where they are, the weather, the hour, what they are wearing if it says so, and how they feel towards the player. Use only what is true at the very end of it. What has been taken off, washed off, healed or left behind since is gone.
-- If the story does not say what they wear, they wear what their picture or the notes show. Without either, they wear what fits their work and the group they belong to, with that group's colours clearly showing, such as a crimson cloak for a Red Ranger.
-- Elves do not show their age. Silver or white hair on an elf is only a colour, never a sign of age.
+- If the story does not say what they wear, they wear what their picture or the notes show. Without either, they wear what fits their work and the group they belong to, with that group's colours clearly showing, such as crimson leather for a Red Ranger.
+- Elves do not show their age. Even a very old elf looks young, or at most in a youthful early middle age, and beautiful. Silver or white hair on an elf is only a colour, never a sign of age.
 - Only the people who were asked for are in the picture. The player's character is not in it unless they were asked for.
 - Where neither the story nor the notes say something, choose the plain answer, not a striking one. Do not add wounds, jewellery, magic, symbols, animals or weapons that nobody mentioned.
 
@@ -176,7 +194,11 @@ A character without a picture: describe them fully, from the story and the notes
 
 // Left to itself, the writer turns every silver haired elf into an old woman.
 const LOOKS_OLD = /\b(?:elderly|aged|ageing|aging|wrinkl\w*|wizened|crone|hag|weathered|lined face|grey with age|looks? old|old(?:er)? (?:wo)?man|old(?:er)? elf)\b/i;
+// Said to be very old, in the request or in how they look. Not in the story
+// lines, which talk of ancient trees and centuries of war.
+const SAID_OLD = /\b(?:oldest|ancient|centuries|(?:hundreds?|thousands?) (?:of )?years|very old)\b/i;
 const YOUTH = 'Their age: nobody has said they look old. If they are an elf, the prompt says they are a beautiful young adult who looks about twenty five, with smooth skin without lines.';
+const OLD_ELF = 'Their age: they are said to be old. If they are an elf, the prompt still makes them beautiful and young looking, in a youthful early middle age, about forty at the very most, with smooth skin and at most faint lines beside the eyes.';
 
 /**
  * Write the prompt for someone asked for in a story.
@@ -184,12 +206,14 @@ const YOUTH = 'Their age: nobody has said they look old. If they are an elf, the
  */
 export async function writePhoto({ ask, people, scene, recent, summary, world, player, shape }, settings) {
   const about = (p) => [`${p.name}${p.n ? `, shown in picture ${p.n}` : ', no picture'}`, p.look && `How they look: ${p.look}`, p.story && `In the story: ${p.story}`,
-    !p.n && !LOOKS_OLD.test(`${p.look}\n${p.story}\n${ask}`) && YOUTH].filter(Boolean).join('\n');
+    !p.n && (LOOKS_OLD.test(`${p.look}\n${p.story}\n${ask}`) || SAID_OLD.test(`${p.look}\n${ask}`) ? OLD_ELF : YOUTH)].filter(Boolean).join('\n');
+  const rangers = RANGERS_HERE.test([ask, ...people.map((p) => `${p.look}\n${p.story}`), world, summary, recent, scene].join('\n'));
   const words = [
     `THE REQUEST\n${ask}`,
     `THE SHAPE OF THE PICTURE\n${shape}`,
     `WHO IT IS OF\n${people.map(about).join('\n\n')}`,
     world ? `NOTES ABOUT THE GROUPS AND PLACES IN THIS STORY, for clothes, colours and surroundings\n${world}` : '',
+    rangers ? RANGERS : '',
     summary ? `THE STORY BEFORE, IN SHORT. All of it is in the past\n${summary}` : '',
     recent ? `THE STORY JUST NOW, oldest first. The picture shows the moment at its end\n${recent}` : '',
     scene ? `THE SCENE RIGHT NOW\n${scene}` : '',
