@@ -103,7 +103,7 @@ export const CARDS = [
     'When Anthurian Icetear enters the arena, summon 2 Red Rangers Squad Leaders to your side of the arena.'),
   c('ice-hannarial-young', 'Hannarial Icetear', 'tier_4', 14, 'High Elf', ['Red Rangers', 'Icetear'],
     'When Hannarial Icetear enters the arena, summon a non-Legendary Elf to your side of the arena.'),
-  c('LAH.06', 'Hannarial Icetear, Captain of the Red Rangers', 'tier_5', 22, 'High Elf', ['Red Rangers', 'Icetear'],
+  c('LAH.06', 'Hannarial Icetear, High-Captain of the Red Rangers', 'tier_5', 22, 'High Elf', ['Red Rangers', 'Icetear'],
     'When Hannarial Icetear enters the arena, summon 2 Red Rangers Squad Leaders to your side of the arena.', 1),
 
   // ───────────────────────── HOUSE ICETEAR ─────────────────────────
