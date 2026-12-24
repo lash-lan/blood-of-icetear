@@ -216,6 +216,11 @@ They united, and birthed Life into the universe.
 female, and says they made the universe with their love and **sparked life with a
 limb sacrificed by each.** The powerscale records both at **Infinity**.
 
+**The two of them made all the Titans**, in three levels: the Primordial, then
+the Universal, then the World Titans. `Origins` calls their first children the
+**Aegis**, with the **Gladius** and the **Hasta** after them. **Those three names
+are retired**, and the World Titans stand in place of the Aegis.
+
 **That hesitation before the killing blow is the oldest instance of theme 9 in
 existence, and everything downstream is a repetition of it.**
 
@@ -3185,7 +3190,13 @@ Light** is the last bastion, and the age has two halves: Invasion, then Revenge.
 
 ### The Thirteen
 
-**Thirteen Angels came.** Old hatreds were forgotten, not because anyone forgave
+**Thirteen Angels came, and there had already been a fourteenth.** It arrived
+alone in the Foundation Age, ahead of the rest, with the scouting fleet that
+crashed in the southern Central Continent. **Bahamut slew it by eating it.** Its
+body was gone for good, and its corruption spread through him and his brood. It
+is counted apart from the Thirteen.
+
+**When the Thirteen came,** old hatreds were forgotten, not because anyone forgave
 anything but because only survival mattered. The **City of Light** became the
 last bastion of the civilised races, its walls holding what remained of elves,
 humans, dwarves, beastkin and Fae who had spent four ages at each other's
@@ -5261,6 +5272,16 @@ treated as the source rather than as a curiosity.**
     corruption had taken root.** The Black Sea reached it and **it overwhelmed the
     Black Sea**, keeping only a lingering seed. **Malicious, but nowhere near as
     broken as Bahamut.**
+18. **Light and Darkness, Elaawei and Nuurtanah, made all the Titans**, in three
+    levels. The **Aegis**, the **Gladius** and the **Hasta** of `Origins` are
+    retired.
+19. **There are fourteen Black Sea Angels.** One came alone in the Foundation Age
+    and Bahamut slew it by eating it, which is how the corruption entered him and
+    his brood. **Thirteen descended at the end of the Third Age.**
+20. **Icetear, Child of Winter, is a Prime God born of the world**, not a child of
+    the two creators.
+21. **Valessari Wyntheriel was an early name for Antharaiel Ellescand.** They are
+    one queen, and the treaty with the humans is Antharaiel's.
 
 ### Still open, and worth your decision
 
