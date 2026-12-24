@@ -3192,12 +3192,15 @@ Light** is the last bastion, and the age has two halves: Invasion, then Revenge.
 
 **Thirteen Angels came, and there had already been two others.** The fourteenth
 arrived alone in the Foundation Age, ahead of the rest, with the scouting fleet
-that crashed in the southern Central Continent. **Bahamut slew it by eating it.**
+that crashed in the southern Central Continent. It did not lead that fleet. It was
+the smallest and least finished thing in it. **Bahamut slew it by eating it.**
 Its body was gone for good, and its corruption spread through him and his brood.
 
 **The fifteenth invaded in the Third Age, before the heavens split, and Anthurian
-Bloodwing slew it** once she had become the Dark Angel. Both are counted apart
-from the Thirteen.
+Bloodwing slew it** once she had become the Dark Angel. It was made of the fear of
+**being powerless**, the same fear that had taught her cruelty was safety. She had
+to beat it without becoming the tyrant again. Both are counted apart from the
+Thirteen.
 
 **When the Thirteen came,** old hatreds were forgotten, not because anyone forgave
 anything but because only survival mattered. The **City of Light** became the
@@ -5281,7 +5284,7 @@ treated as the source rather than as a curiosity.**
 19. **There are fifteen Black Sea Angels.** One came alone in the Foundation Age
     and Bahamut slew it by eating it, which is how the corruption entered him and
     his brood. A second invaded in the Third Age, and **Anthurian Bloodwing** slew
-    it as the Dark Angel. **Thirteen descended at the end of the Third Age.**
+    it as the Dark Angel. Hers is the fear of **being powerless**. **Thirteen descended at the end of the Third Age.**
 20. **Icetear, Child of Winter, is a Prime God born of the world**, not a child of
     the two creators.
 21. **Valessari Wyntheriel was an early name for Antharaiel Ellescand.** They are

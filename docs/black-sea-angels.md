@@ -85,7 +85,8 @@ inventions. **One fear each.** The Titan made one of each, and then stopped.
 falling · drowning · being watched · the dark · being buried ·
 being forgotten · open space with no shelter · enclosure · the thing behind
 you · losing someone · your own body betraying you · the stranger who knows
-your name · the end
+your name · the end · being powerless ·
+being replaced
 
 The fear decides the shape, and the shape writes itself:
 
@@ -100,9 +101,13 @@ The fear decides the shape, and the shape writes itself:
 That last one should be the smallest, and it belongs to **the fourteenth**, the
 one Bahamut swallowed.
 
-**Still open:** the list above holds thirteen fears and there are now fifteen
-Angels. With being forgotten taken by the fourteenth, **the Thirteen are one fear
-short, and Bloodwing's fifteenth has none yet.** Two fears to choose.
+- **Being powerless** belongs to **the fifteenth**, the one Anthurian Bloodwing
+  slew. She turned cruel because soldiers who feared her could not hurt her, so
+  this is her own oldest fear coming for her. It makes her feel small and at
+  someone else's mercy. If she wins by becoming the tyrant again, it has won too.
+
+- **Being replaced** completes the Thirteen. It wears your face and lives your
+  life, and nobody notices.
 
 ---
 
@@ -120,7 +125,8 @@ Titan ran out of whatever it had been spending.
 first. Where the fifteenth sits in this order is still open.
 
 He destroyed an entire fleet single-handedly and was undone by the least
-finished thing in it. Not the leader. Not the most beautiful. The runt, the
+finished thing in it. Not the leader: he hunted for a commander and never saw
+one. Not the most beautiful. The runt, the
 offcut, the one nobody would have looked at twice, which is also exactly why
 his siblings did not take the warning seriously.
 
