@@ -1,6 +1,11 @@
-# The Thirteen Black Sea Angels
+# The Fifteen Black Sea Angels
 
 *The last beings made by the Titan of Fear, out in space.*
+
+**The count, settled 24 December 2026.** Fifteen in total. **The Thirteen**
+descend together at the end of the Third Age. **The fourteenth** came alone in
+the Foundation Age and Bahamut slew it by eating it. **The fifteenth** invaded
+during the Third Age and Anthurian Bloodwing slew it as the Dark Angel.
 
 ---
 
@@ -8,7 +13,7 @@
 
 **Made, not born.** There is no ecology behind these. No species, no young, no
 adaptation. Something built them on purpose, and a maker's hand should be
-visible in all thirteen: repetition, deliberate proportion, parts that match
+visible in all fifteen: repetition, deliberate proportion, parts that match
 because one mind chose them. They should look authored.
 
 **Made *of* fear.** Not decorated with fear, not frightening in the way a
@@ -21,7 +26,7 @@ their construction should belong to this world's biology, geology or weather.
 If a part of one looks like it evolved somewhere, it is wrong.
 
 **The last ones.** This is the richest part and the easiest to waste. The
-Titan of Fear made these and then made nothing further. Thirteen is all there
+Titan of Fear made these and then made nothing further. Fifteen is all there
 will ever be. They are a final work, and a final work made by something that
 was ending.
 
@@ -54,7 +59,7 @@ not flesh. Think components, not creatures.
 **2. One light, and it is the halo.** A single cold form of light where a halo
 would be, and nothing else glows. It lights nothing around it. This is the only
 reason terrified witnesses reached for the word *angel*, and it is the family
-resemblance across all thirteen.
+resemblance across all fifteen.
 
 **3. Unarmed, always.** No claws, no teeth, no blades, no fighting limb. One
 of these beat a god by being swallowed. If it looks like it could win a fight,
@@ -72,9 +77,9 @@ no warm light, anywhere, ever.
 
 ---
 
-## The thirteen fears
+## The fifteen fears
 
-Here is where thirteen distinct designs come from without thirteen arbitrary
+Here is where fifteen distinct designs come from without fifteen arbitrary
 inventions. **One fear each.** The Titan made one of each, and then stopped.
 
 falling · drowning · being watched · the dark · being buried ·
@@ -92,7 +97,12 @@ The fear decides the shape, and the shape writes itself:
   is almost a person.
 - **Being forgotten** is the one whose parts are already drifting away.
 
-That last one should be the smallest.
+That last one should be the smallest, and it belongs to **the fourteenth**, the
+one Bahamut swallowed.
+
+**Still open:** the list above holds thirteen fears and there are now fifteen
+Angels. With being forgotten taken by the fourteenth, **the Thirteen are one fear
+short, and Bloodwing's fifteenth has none yet.** Two fears to choose.
 
 ---
 
@@ -101,12 +111,13 @@ That last one should be the smallest.
 Take this and the set gains a spine.
 
 They were made as their maker was ending. So **they descend in completeness
-from the first to the thirteenth.** The first is a masterwork: exact, finished,
-every part seated. By the seventh the assembly is loosening. The thirteenth is
+from the first to the fourteenth.** The first is a masterwork: exact, finished,
+every part seated. By the seventh the assembly is loosening. The fourteenth is
 barely held together, parts missing, the shape only approximate, as though the
 Titan ran out of whatever it had been spending.
 
-**The thirteenth is the one Bahamut swallowed.**
+**The fourteenth is the one Bahamut swallowed.** It was made near the end and sent
+first. Where the fifteenth sits in this order is still open.
 
 He destroyed an entire fleet single-handedly and was undone by the least
 finished thing in it. Not the leader. Not the most beautiful. The runt, the
@@ -115,14 +126,14 @@ his siblings did not take the warning seriously.
 
 That is a better tragedy than losing to the strongest, and it tells you how to
 draw it: modest, small, unfinished, almost disappointing. Put it beside the
-other twelve and no one would pick it out.
+other fourteen and no one would pick it out.
 
 ---
 
 ## The master prompt
 
 Fill the four bracketed slots. Everything else is fixed, and the fixed part is
-what makes thirteen pictures look like one family.
+what makes fifteen pictures look like one family.
 
 > A thing from outside the world, made rather than born, [SETTING]. It is not
 > one creature. It is a swarm of thousands of small identical manufactured
@@ -174,23 +185,22 @@ percent in a way that is hard to name. The assembly has begun to loosen; a few
 parts hang slightly out of true. Halo is a broken arc, pale cyan. Scale: a
 small boat ahead of it, with someone in it who has not turned round.
 
-**The Thirteenth — Being Forgotten.** The one he swallowed. Smallest, least
+**The Fourteenth — Being Forgotten.** The one he swallowed. Smallest, least
 finished, parts visibly missing and more drifting away as you watch, the shape
 barely holding. Halo is a single dim low star, colourless white, the plainest
-of the thirteen. Scale: a man's boat beside it, and it is not much bigger.
+of the fifteen. Scale: a man's boat beside it, and it is not much bigger.
 Nothing about it looks dangerous. Nothing about it looks worth a god's
 attention. That was the point.
 
 ---
 
-## Two questions for you
+## Two questions, one now answered
 
 **Is the Titan of Fear dead, or spent, or still out there?** If these are its
 last works because it died, they are a will and testament. If it is merely
 spent, the Foundation Age has something still waiting in the dark that can
 make more once it recovers. Those are very different stories and they change
-how the thirteen should feel.
+how the fifteen should feel.
 
-**Did all thirteen come to the world, or only the fleet Bahamut met?** If some
-never arrived, they are still out there, and the Black Sea wars that follow
-have an author rather than a cause.
+**Did all of them come to the world?** Answered: yes. One in the Foundation Age,
+one during the Third Age, and thirteen together as the Third Age ended.
