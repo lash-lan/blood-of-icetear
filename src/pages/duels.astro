@@ -1,0 +1,96 @@
+---
+import SectionLayout from '../layouts/SectionLayout.astro';
+
+const PHONE = [
+  ['Left thumb', 'Move'],
+  ['Attack', 'Tap for a quick strike, hold for a heavy one'],
+  ['Dodge, Block, Jump', 'The buttons around Attack'],
+  ['Swipe the right side', 'Look around'],
+  ['Power', 'When the ring fills, tap it. Hold it when it is full'],
+  ['Tap a banner at the top', 'Send your Rangers there'],
+];
+const COMPUTER = [
+  ['W A S D', 'Move'],
+  ['Mouse', 'Look around'],
+  ['Left click', 'Quick strike'],
+  ['Right click', 'Heavy strike. Hold it to charge'],
+  ['Space', 'Jump, twice for a double jump, hold to glide'],
+  ['Shift', 'Dodge, hold to run'],
+  ['F', 'Block. Time it well to parry'],
+  ['1 to 4', 'Change weapon'],
+  ['R', 'Your power'],
+  ['G', 'Send your Rangers to the banner you are looking at'],
+];
+---
+<SectionLayout
+  title="Duels | LASH"
+  description="A battle game set in the world of Blood of Icetear. Lead the Red Rangers against Baron Garod Khan in a frozen valley, on a phone or a computer."
+  theme="sagas"
+  current="duels"
+  eyebrow="A Playable Battle"
+  heading="Duels"
+  tagline="Three banners stand in a frozen valley. Lead the Red Rangers, take them, and hold them against Baron Garod Khan."
+>
+  <div class="wrap">
+    <a class="stage" href="/duels/play/">
+      <img src="/images/duels/duels.webp" alt="Hannarial Icetear with four captains and her Red Rangers in the snow" width="1280" height="624" />
+    </a>
+
+    <div class="start">
+      <a class="play" href="/duels/play/">Play the battle</a>
+      <p>
+        Free, in your browser, with nothing to install. The first load is about
+        12 MB on a phone and up to 30 MB on a computer. On a phone, turn it sideways
+        and turn the sound up. The first army to 100 takes the valley.
+      </p>
+    </div>
+
+    <div class="how">
+      <section>
+        <h2>On a phone</h2>
+        <dl>{PHONE.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}</dl>
+      </section>
+      <section>
+        <h2>On a computer</h2>
+        <dl>{COMPUTER.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}</dl>
+        <p class="pad">A game controller works too. Plug it in and press any button.</p>
+      </section>
+    </div>
+
+    <p class="early">
+      This is an early version, still being built. If it runs slowly, open the menu,
+      choose Combat feel, and set Graphics to Fast.
+    </p>
+    <p class="credit">
+      Characters and world by Lash. Scenery, textures and movement from Poly Haven,
+      ambientCG, Kay Lousberg and Quaternius, who give their work away freely.
+    </p>
+  </div>
+</SectionLayout>
+
+<style>
+  .stage { display: block; max-width: 62rem; margin: 0 auto; border: 1px solid var(--line); overflow: hidden; }
+  .stage img { display: block; width: 100%; height: auto; transition: transform .8s ease; }
+  .stage:hover img { transform: scale(1.02); }
+  .stage:focus-visible, .play:focus-visible { outline: 2px solid var(--textBright); outline-offset: 4px; }
+
+  .start { max-width: 34rem; margin: 2.4rem auto 0; text-align: center; }
+  .play {
+    display: inline-block; padding: 1.05rem 2.6rem;
+    background: var(--accent); color: #fff;
+    font-family: 'Cinzel', Georgia, serif; font-weight: 600; font-size: 1.15rem; letter-spacing: .04em;
+    transition: filter .25s ease;
+  }
+  .play:hover { filter: brightness(1.2); }
+  .start p { margin-top: 1.3rem; color: var(--text); }
+
+  .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 2.4rem 3.5rem; max-width: 62rem; margin: 4rem auto 0; }
+  .how h2 { font-family: 'Cinzel', Georgia, serif; font-weight: 400; font-size: 1.35rem; color: var(--textBright); margin-bottom: .8rem; }
+  .how dl > div { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+  .how dt { color: var(--textBright); }
+  .how dd { color: var(--text); }
+  .pad { margin-top: 1rem; color: var(--textDim); }
+
+  .early, .credit { max-width: 40rem; margin: 3.4rem auto 0; text-align: center; color: var(--text); }
+  .credit { margin-top: 1.2rem; font-size: .92rem; color: var(--textDim); }
+</style>
