@@ -1,0 +1,64 @@
+{
+  "name": "blood-of-icetear",
+  "productName": "Blood of Icetear",
+  "version": "0.1.0",
+  "description": "Blood of Icetear. Chapter One: I Recognise a Wagon.",
+  "author": "Lashlan Hemachandra",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "dist": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0",
+    "resedit": "^2.0.0"
+  },
+  "build": {
+    "appId": "com.bloodoficetear.game",
+    "copyright": "Copyright 2026 Lashlan Hemachandra",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "game",
+        "to": "game"
+      }
+    ],
+    "electronLanguages": [
+      "en-US",
+      "en-GB"
+    ],
+    "compression": "normal",
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "afterPack": "./afterpack.js",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Blood of Icetear",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh",
+      "artifactName": "Blood of Icetear Setup.${ext}",
+      "differentialPackage": false,
+      "preCompressedFileExtensions": []
+    },
+    "publish": null
+  }
+}
