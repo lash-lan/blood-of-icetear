@@ -1436,7 +1436,7 @@ nothing.**
 | **Eastern** | the **Great South Jungle** tree | the jungle elves, the **Silvankari** |
 
 **The corrupted one is not a coincidence.** The bible already records that **the
-south-centre is where the Black Sea first came ashore.** That is the same ground.
+south-centre is where the Black Sea first came down out of the sky.** That is the same ground.
 **The Black Sea did not merely land in the Central continent, it landed on a
 Great Tree**, and a Great Tree is a root running down into the Fae Garden
 Sanctuary and a branch running up into the Eternal Fae Realm. The corruption did
@@ -1782,7 +1782,7 @@ the world, and the world is now full.
 | **The Baelothic Beast** | inside the earth beneath the Five Mountains | nothing. **It returns every hundred years** |
 | **Colossal servants of the First Age** | beneath the southern earth | nothing. **So enormous that entire forests have grown across their petrified bodies** |
 | **Humanity's immortality** | **the Vial of Severed Immortality**, in the Abyss | Lucifial's Avatar. **It cannot be destroyed without unravelling the soul bound to it** |
-| **The Black Sea** | the Southern Sea, and the void above | **nothing** |
+| **The Black Sea** | the dark between the stars, and the ground in the far south where its fleet came down | **nothing** |
 
 **The last one has no jailer. That is the difference.**
 
@@ -1844,7 +1844,7 @@ them. **It dies in the Age of Darkness.**
 **Thorin's humans beside them**. The **Savannah** warrior kingdoms in the
 east-central lands, allied to the Beast Lords. **Delphyne's wyverns** in the
 mountainous regions. The **south-centre** is where the Black Sea first came
-ashore, and the whole southern edge falls in the Third and Fourth Age.
+down out of the sky, and the whole southern edge falls in the Third and Fourth Age.
 
 **Eastern.** Human cultures of Chinese, Japanese and Korean myth, **made by Ra**
 and overseen by his children, though not physically any more, so it is a land
@@ -3463,9 +3463,13 @@ blaming her brother for its ruin.
 
 ![The Black Sea, forming and arriving](images/plate-black-sea.jpg)
 
-**The Black Sea is the only thing in the buried world with no jailer.** It lies in
-the Southern Sea and in the void above, it was built by **the Primordial Titan of
-Fear**, and **she spread herself thin into everything rather than keeping her power
+**The Black Sea is not a sea. It is the old name for space, the dark between the
+stars.** (Settled by Lash, 27 December 2026.) Nothing that belongs to it is a sea
+creature, and it can come down anywhere: a mountain top as easily as a coast.
+
+**It is the only thing in the buried world with no jailer.** It lies out in that
+dark, and in the ground in the far south where its first fleet came down. It was
+built by **the Primordial Titan of Fear**, and **she spread herself thin into everything rather than keeping her power
 concentrated.** That is why she does not scheme. She waits for people to do her
 work.
 
@@ -3474,8 +3478,21 @@ work.
 | **Foundation** | the Abyssal Breach, the Ravines of First Descent, the Deep Reaches where the mercied serpents retreated |
 | **Mortal Rebellion** | the Southern Abyssal breach, opened by Solomon, sealed twice, with Doomslayan on the far side |
 | **Kingdoms** | **contained in the southern Central Continent**, spreading into the southern Eastern Continent and the Southern Dark Continent under Bloodwing. **She vanquishes the invading Black Sea Angel there once she becomes the Dark Angel** |
-| **Darkness** | the heavens split. The Thirteen descend. **The Western Continent falls entirely.** The infected races are quarantined on a far continent |
-| **Darkness II** | the sea. The **Black Sea Leviathan** and its eldritch nightmares |
+| **Darkness** | the heavens split. The Thirteen descend, **and a great Leviathan comes with them** (see below). **The Western Continent falls entirely.** The infected races are quarantined on a far continent |
+| **Darkness II** | the world's own seas. The **Black Sea Leviathan**, hundreds of years thought dead, returns, with its eldritch nightmares |
+
+**The Angels are the heralds. The Leviathan is what they announce.** (Lash, 27
+December 2026.) When the thirteen Angels invade at the end of the Third Age and
+into the Fourth, a great Leviathan of the Black Sea comes with them. It is a force
+beyond the Angels themselves. Before that invasion no mortal knows that it exists,
+so it has no place in a bestiary written by mortals in the Third Age. An order
+that serves the gods could be keeping a record of it.
+
+**What mortals of the Third Age know about the Angels** is one old story. In the
+Foundation Age one Angel came, alone, and Bahamut killed her on a mountain top and
+ate her. His brood told it to the other dragons before they were fully corrupted,
+the dragons told their allies, and it came down to the elves and the humans over
+many centuries. No mortal of the Third Age has seen one.
 
 **What the corruption actually does**, from Amelia's forest: the things that fall
 from the heavens are rarely seen any more, **but the corruption nests in carcasses,

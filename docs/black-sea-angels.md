@@ -7,6 +7,19 @@ descend together at the end of the Third Age. **The fourteenth** came alone in
 the Foundation Age and Bahamut slew it by eating it. **The fifteenth** invaded
 during the Third Age and Anthurian Bloodwing slew it as the Dark Angel.
 
+**The Black Sea is space**, not an ocean (Lash, 27 December 2026). An Angel can come
+down anywhere. Bahamut fought the fourteenth on a mountain top.
+
+**They are the heralds.** A great Leviathan comes with the Thirteen, and it is a
+force beyond them.
+
+**What a mortal of the Third Age can know:** only the story of the fourteenth,
+handed down from Bahamut's brood to the other dragons, and from them to the elves
+and the humans. Nobody mortal has seen one.
+
+**The body, settled 27 December 2026:** no cloth and no rags. The bones that fold
+over her chest fold over her hips in the same way.
+
 ---
 
 ## What that one sentence decides
