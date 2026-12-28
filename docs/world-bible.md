@@ -2036,19 +2036,20 @@ is the authority, and the site's shorter list is the public simplification.
 | 0 to 100 | **Fragmented Dominion** | gods rule through avatars and bloodlines, no pantheon holds authority, reality fractures into competing domains |
 | 100 to 500 | **Age of Mortal Rebellion** | divine bloodlines turn tyrannical, the races rebel, 80 percent of divine blood is wiped out or diluted, and **the blood of the gods becomes a curse** |
 | 500 to 800 | **Age of Ancient Kingdoms** | the victors carve out kingdoms and worship powers that reflect their ideals |
-| 800 to 850 | **Age of the Races** | the Human Empire exterminates the **lakebourne elves** and the **Trogans**, racial war follows, the Empire is destroyed and humans scattered, **despised by every other race** |
+| 800 to 850 | **Age of the Races** | the Human Empire exterminates the **lakebourne elves** and the **Trogans**, racial war follows, the Empire is destroyed and humans scattered, **despised by every other race**. Late in this age **Arthur** takes the throne, and **Morgana** betrays him, is exiled and goes south |
 | 850 to 900 | **Age of Darkness, Invasion** | the **thirteen Angels** come, and the **City of Light** becomes the last bastion. Old hatreds are forgotten because only survival matters |
 | 900 to 950 | **Age of Darkness, Revenge** | the Angels are hunted. The **First Dark Lord** contains the infected races on a far continent. Parts of the Fae, human and demihuman races are permanently altered into **darker races**, carrying a mind-scar as well as power |
 | 950 to 1010 | **Age of Broken Crowns** | a Saint Knight betrays the Archsaintess, 60 percent of the Night Sisters die, and the alliance disbands |
-| 1010 to 1060 | **Age of Fractured Ideals** | the Archsaintess dies, the Shadow Human Emperor declares war on all non-humans, **Arthur** rises as the rival ideal, the Empire collapses after the Elven pincer war, **Morgana** betrays Arthur and retreats south. **Ideals can no longer unify the world** |
+| 1010 to 1060 | **Age of Fractured Ideals** | the Archsaintess dies, the Shadow Human Emperor declares war on all non-humans, and the Empire collapses after the Elven pincer war. **Ideals can no longer unify the world** |
 | 1060 to 1113 | **Age of Freedom** | a Grand Archangel takes the dark domain and becomes **the Dark Angel**, the Dark Domain is rehabilitated and accepted, and the underground **Gypsy kingdom** is unearthed. **Freedom is granted, but memory is not erased** |
 | 1113 to 1161 | **Age of Darkness II** | the **Black Sea Leviathan** invades with a hoard of eldritch nightmares, and **Amelia slays Anthurian and takes the Dark Lord title** while serving inside the City of Light under a false name |
 | 1161 to 1200 | **The Great Ice Age** | **thirteen Ice Lords**, powered by consuming the heart of the **Great Dwarf Ice Titan**, turn 60 percent of the world to ice before being defeated, slain or purified |
 
 **The site's nine ages map on as follows.** Foundation Age covers the cosmic ages
 plus Fragmented Dominion. Age of Mortal Rebellion matches exactly. **Age of
-Kingdoms** covers Ancient Kingdoms plus the Age of the Races. Age of Darkness
-covers Invasion plus Revenge. **Age of Light is the one that does not fit**,
+Kingdoms** covers Ancient Kingdoms plus the Age of the Races, and **Morgana's
+exile closes it, before the Age of Darkness begins.** Age of Darkness covers
+Invasion plus Revenge. **Age of Light is the one that does not fit**,
 because the years it occupies are the Age of Broken Crowns, which is a betrayal
 age. The last four line up.
 
@@ -2893,7 +2894,7 @@ alone**, which is when she left the Temple and became a Red Ranger.
 
 **The Red Ranger command is three women shaped by the same wound.** Hannarial lost
 her family at Ashwinter and could not save them. Solenyra lost her whole House
-there and refused to let her brother go. **Anthurian Icetear lost her family at
+there and refused to let her brother go. **Anthuriun Icetear lost her family at
 Hearthwinter and was not there**, because her mother ordered her to stay away.
 
 ### Hearthwinter, and the Witch Queen of the North
@@ -2917,7 +2918,7 @@ Godrick called meetings between the human and elven houses. **Putrous Puto asked
 his ministers which position was least likely to anger the Emperor.** Then soldiers
 entered an elven quarter looking for spies. Adults began speaking more quietly.
 Someone started describing the Fae as "foreign influences." Then the first
-scaffold, and an elderly elf bookbinder led up to it.
+scaffold, and an elf bookbinder led up to it.
 
 > **Seneal watched the language become more civilised as the streets became more
 > cruel.**
@@ -2931,7 +2932,7 @@ release they were all holding hostages they could not name.
 as tribal loyalty but a human patriarch standing up for elves could not be
 explained away. **The father who told Seneal the kingdom was hers was killed by
 it**, and his name was officially recorded as traitor. Ascena's calculation on
-hearing the order: *"Anthurian is outside the kingdom. Good. That's one daughter
+hearing the order: *"Anthuriun is outside the kingdom. Good. That's one daughter
 they cannot reach."*
 
 **Lady Whitewinter** is an ancient dragon beneath a mountain, female, belonging to
@@ -3138,8 +3139,9 @@ make the world worthy of the name it already has.
   both the High Wardenship and the Lordship of the Dark Pact.
 - **The Seven** rule the Dark Continent and collapse, curated by **Revendrinn
   Nyxthorn**. See section 20.
-- **Amelia** builds **Boudicarn**, loses it to **Victor Lash**, and is carried in
-  chains toward the City of Light. See section 21.
+- **Amelia** builds **Boudicarn**, loses it to **Victor Lash**, and leaves with
+  him. The town of her early story is **Lanternfall**, a place of refugees and
+  homeless travellers, partly run by the Gypsies. See section 21.
 - **Floki** appears overnight at Tritaneim and builds the **Whisperers**.
 - **The Gypsy Tribes** are unearthed, and **Queen Khabelia** rules in Kalbeliya's
   line.
@@ -3391,8 +3393,6 @@ exception exists because somebody has to be able to hold both.
   parts of the Fae, human and demihuman races are **permanently altered into
   darker races**, carrying a mind-scar as well as power.
 - **Amelia slays Anthurian** and becomes the second Dark Lord. See section 21.
-- **Boudicarn is born**, then falls, then its Warleader is carried to the City of
-  Light.
 - The **Knight Sisters** and the **Order of the Night Sisters** fight the temple
   war, losing the **Eastern Temple** first.
 - **Isdowrath falls**, and the Grey Knights' southernmost citadel is abandoned.
@@ -3404,7 +3404,7 @@ exception exists because somebody has to be able to hold both.
 | Years | Age | What happens |
 |---|---|---|
 | 950 to 1010 | **Age of Broken Crowns** | a Saint Knight betrays the Archsaintess. **60 percent of the Night Sisters die.** The alliance disbands |
-| 1010 to 1060 | **Age of Fractured Ideals** | the Archsaintess dies. The **Shadow Human Emperor** declares war on all non-humans. **Arthur** rises as the rival ideal. The Empire collapses after the Elven pincer war. **Morgana betrays Arthur and retreats south.** Ideals can no longer unify the world |
+| 1010 to 1060 | **Age of Fractured Ideals** | the Archsaintess dies. The **Shadow Human Emperor** declares war on all non-humans. The Empire collapses after the Elven pincer war. Ideals can no longer unify the world |
 | 1060 to 1113 | **Age of Freedom** | a Grand Archangel takes the dark domain and becomes **the Dark Angel**. The Dark Domain is rehabilitated and accepted. The underground **Gypsy kingdom** is unearthed. **Freedom is granted, but memory is not erased** |
 | 1113 to 1161 | **Age of Darkness II** | the **Black Sea Leviathan** invades with a hoard of eldritch nightmares, and **Amelia slays Anthurian and takes the Dark Lord title** while serving inside the City of Light under a false name |
 | 1161 to 1200 | **The Great Ice Age** | **thirteen Ice Lords**, powered by consuming the heart of the **Great Dwarf Ice Titan**, turn 60 percent of the world to ice before being defeated, slain or purified |
@@ -3767,7 +3767,8 @@ throne, taken by killing the only other person in the world who had lived her
 life.**
 
 **And the dating runs in this order.** Morgana is exiled and the three of them
-hunt together through the **Age of Fractured Ideals**. Morgana goes south, wins
+hunt together late in the **Age of Kingdoms**, before the **Age of Darkness**
+begins. Morgana goes south, wins
 her kingdom and loses it. Amelia follows, kills the Lords, eats the god and
 co-rules the south from the shadow across the **Age of Freedom**. She walks into
 the City of Light under a false face as the **Age of Darkness II** opens, and it
@@ -4056,9 +4057,9 @@ causes it.**
 
 | | Who | What she carries |
 |---|---|---|
-| **Hannarial Icetear** | Captain of the Red Rangers | the name Garod Khan, and a family she could not save |
+| **Hannarial Icetear** | High-Captain of the Red Rangers | the name Garod Khan, and a family she could not save |
 | **Solenyra Gravespine** | High Warden, and **Lord of the Dark Pact** | Golian, in a sapphire in her left eye, and soul sight |
-| **Anthurian Icetear** | Vice Captain | Hearthwinter, and her mother's order to stay away |
+| **Anthuriun Icetear** | Vice Captain | Hearthwinter, and her mother's order to stay away |
 | **Syrel Thornheart** | healer | Selanal Thorneheart's line |
 | **Shaedra Nyxthorn** | Ranger | the same generation as Anteira |
 | **Alfar Chandralon** | squire | a human noble appointed into an elven institution by treaty clause, which is why he is resented |
@@ -4068,10 +4069,10 @@ archive name is Alfar Chandralon, and **Chandralon decodes as Moon**, which plac
 him in the Elu-Chandra naming space rather than the human one. That is worth
 deciding before the next saga chapter goes up.
 
-**Anthurian Icetear is not Anthurian Bloodwing**, and the archive calls both
-"Anthurian." Bloodwing is Cainan's daughter, the first Dark Lord. Icetear goes
-missing on a failed assassination mission and eventually becomes Vice Captain of
-the Red Rangers. **Two women, one name, four ages apart, both female.**
+**Anthuriun Icetear is not Anthurian Bloodwing.** One letter keeps them apart, and
+older pages of the archive call both "Anthurian." Bloodwing is Cainan's
+daughter, the first Dark Lord. Icetear goes missing on a failed assassination mission and eventually becomes Vice Captain of
+the Red Rangers. **Two women, two names, four ages apart.**
 
 ### The Nine
 
@@ -4618,8 +4619,8 @@ the ones who were asked. See section 12.
   him blood.**
 - **Mordred**, a legendary druid in an ashened forest, who buried Morgana himself
   and is the first of her circle of twelve.
-- **Seneal Icetear**, Witch Queen of the North. **Hannarial Icetear**, Captain of
-  the Reds. **Hadrian Sedrick**, of the silver stag, who shouted "UNCLE!" and
+- **Seneal Icetear**, Witch Queen of the North. **Hannarial Icetear**, High-Captain
+  of the Reds. **Hadrian Sedrick**, of the silver stag, who shouted "UNCLE!" and
   stopped the frost. **Gareth Sedrick**, who refused to lie. **Lady Whitewinter**,
   the ancient dragon who let a frightened child choose what to become.
 
@@ -4957,7 +4958,8 @@ the thing that was done to her.
 > Queen. They fought for Ashwinter.** The banner says so without a word on it.
 
 **And the two marks are the same tree twice**, which is not coincidence, because
-**Hannarial Icetear** was the Red Ranger Captain who lost her family that night.
+**Hannarial Icetear** was the Red Ranger High-Captain who lost her family that
+night.
 House Icetear carries the tree gold and living inside a blue tear. The Rangers
 carry it white and dead on a red field. **A tear is grief that can still be wept.
 The red field is what is left when it cannot.**
@@ -5099,7 +5101,7 @@ that naming space.
 **There are three layers, and this resolves most apparent contradictions.**
 
 1. **The KB and HIKB documents** are the earliest layer: short structured entries
-   written for a game. Names are shortened - Hannah, Anthuriun - and details are
+   written for a game. Names are shortened - Hannah for Hannarial - and details are
    rougher.
 2. **The structural documents** are the middle layer: timelines, cosmologies,
    powerscales, era events.
@@ -5210,7 +5212,7 @@ treated as the source rather than as a curiosity.**
 | Question | Answer |
 |---|---|
 | What the world's name means | **Arch-Avalon.** Avalon is the heaven realm, and the Kingdom of Archavalon was formerly **Coelsius** |
-| The two Anthurians | **Bloodwing**, Cainan's daughter and first Dark Lord. **Icetear**, the Red Ranger Vice Captain. Both female, both spelled "Anthurian" |
+| The two Anthurians | **Bloodwing**, Cainan's daughter and first Dark Lord. **Anthuriun Icetear**, the Red Ranger Vice Captain and Hannarial's niece. Older pages spell both "Anthurian" |
 | Who the Garden Queen is | **Antharaiel Ellescand**, born Whitewing, **Bloodwing's aunt** |
 | Who shaped the Beast Lords | **Freyva and Glorion**, to cull corruption and sustain the world |
 | Tiamel's parentage | **Osiris the Ancient Dragon King** and **Galatrel, Hansall's sister.** Two Osirises, one divine and one a king of his line. Both earlier accounts were right |
@@ -5306,6 +5308,13 @@ treated as the source rather than as a curiosity.**
     the two creators.
 21. **Valessari Wyntheriel was an early name for Antharaiel Ellescand.** They are
     one queen, and the treaty with the humans is Antharaiel's.
+22. **Morgana's exile comes late in the Age of Kingdoms, before the Age of
+    Darkness.** Arthur is already on the throne by then, and Amelia's early story
+    is set in the same years.
+23. **Amelia leaves Boudicarn with Victor Lash.** She is never taken to the City
+    of Light in chains, because the City of Light is not founded until the Age of
+    Darkness. In her early story its place is taken by **Lanternfall**, a town of
+    refugees and homeless travellers, partly run by the Gypsies.
 
 ### Still open, and worth your decision
 

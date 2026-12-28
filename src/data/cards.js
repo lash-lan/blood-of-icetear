@@ -99,11 +99,11 @@ export const CARDS = [
     'When Shaedra Nyxthorn enters the arena, summon 2 Red Rangers to your side of the arena.'),
   c('LAH.08', 'Solenyra Gravespine, High-Warden of the Red Rangers', 'tier_5', 20, 'High Elf', ['Red Rangers', 'Gravespine'],
     'When Solenyra Gravespine enters the arena, exile 2 Rare or lower characters, or exile 1 Epic or higher character.', 1),
-  c('LAH.16', 'Anthurian Icetear, Vice Captain of the Red Rangers', 'tier_5', 21, 'High Elf', ['Red Rangers', 'Icetear'],
-    'When Anthurian Icetear enters the arena, summon 2 Red Rangers Squad Leaders to your side of the arena.'),
+  c('LAH.16', 'Anthuriun Icetear, Vice Captain of the Red Rangers', 'tier_5', 21, 'High Elf', ['Red Rangers', 'Icetear'],
+    'When Anthuriun Icetear enters the arena, summon 2 Red Rangers Squad Leaders to your side of the arena.'),
   c('ice-hannarial-young', 'Hannarial Icetear', 'tier_4', 14, 'High Elf', ['Red Rangers', 'Icetear'],
     'When Hannarial Icetear enters the arena, summon a non-Legendary Elf to your side of the arena.'),
-  c('LAH.06', 'Hannarial Icetear, Captain of the Red Rangers', 'tier_5', 22, 'High Elf', ['Red Rangers', 'Icetear'],
+  c('LAH.06', 'Hannarial Icetear, High-Captain of the Red Rangers', 'tier_5', 22, 'High Elf', ['Red Rangers', 'Icetear'],
     'When Hannarial Icetear enters the arena, summon 2 Red Rangers Squad Leaders to your side of the arena.', 1),
 
   // ───────────────────────── HOUSE ICETEAR ─────────────────────────
