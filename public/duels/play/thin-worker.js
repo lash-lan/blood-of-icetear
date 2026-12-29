@@ -26,12 +26,14 @@ onmessage = async (e) => {
   const { id, pos, idx, far, shade } = e.data;
   try {
     await M.ready;
-    const cut = (ix, share, err) => {
+    const cut = (ix, share, err, keep) => {
       const want = Math.max(12, Math.floor(ix.length * share / 3) * 3);
-      return M.simplify(ix, pos, 3, want, err)[0];
+      return M.simplify(ix, pos, 3, want, err, keep)[0];
     };
-    const lo = far ? cut(idx, far, 0.03) : null;
-    const sh = shade ? cut(weld(pos, idx), shade, 0.05) : null;
+    const lo = far ? cut(idx, far, 0.02) : null;
+    // The open edge of a cloak is most of its shadow. Without LockBorder the
+    // thinning eats inward from the hem and the shadow visibly shrinks.
+    const sh = shade ? cut(weld(pos, idx), shade, 0.01, ['LockBorder']) : null;
     postMessage({ id, lo, sh });
   } catch (x) { postMessage({ id, bad: String(x) }); }
 };

@@ -52,7 +52,7 @@ export function lighten(E) {
     g.setIndex(new T.BufferAttribute(all, 1));
     g.setDrawRange(0, hi);
     g.userData.thin = { hi, lo: a ? [hi, a.length] : null, sh: b ? [hi + (a ? a.length : 0), b.length] : a ? [hi, a.length] : null };
-    st.thinned += 1;
+    st.thinned += 1; (st.list ??= []).push([hi / 3, a ? a.length / 3 : 0, b ? b.length / 3 : 0].map(Math.round).join('>'));
   }
 
   function ask(o) {
@@ -64,7 +64,7 @@ export function lighten(E) {
       || g.morphAttributes.position || m.alphaTest > 0 || m.transparent || g.drawRange.count !== Infinity) return;
     const tris = g.index.count / 3, body = o.isSkinnedMesh || !!g.attributes.aI;
     if (tris < (body ? 1200 : 420)) return;
-    const shade = o.castShadow ? (tris > 20000 ? 0.09 : tris > 6000 ? 0.15 : 0.26) : 0;
+    const shade = o.castShadow ? (tris > 20000 ? 0.14 : tris > 6000 ? 0.2 : 0.3) : 0;
     const far = body ? (tris > 20000 ? 0.16 : tris > 10000 ? 0.25 : 0.36) : 0;
     if (!shade && !far) return;
     queue.push([g, far, shade]); st.asked += 1;
@@ -74,7 +74,7 @@ export function lighten(E) {
     const [g, far, shade] = queue.shift(), id = nextId++;
     waiting.set(id, g);
     const p = g.attributes.position, n = p.count, pos = new Float32Array(n * 3);
-    if (p.normalized || !(p.array instanceof Float32Array)) for (let i = 0; i < n; i++) { pos[i * 3] = p.getX(i); pos[i * 3 + 1] = p.getY(i); pos[i * 3 + 2] = p.getZ(i); }
+    if (p.isInterleavedBufferAttribute || p.normalized || !(p.array instanceof Float32Array)) for (let i = 0; i < n; i++) { pos[i * 3] = p.getX(i); pos[i * 3 + 1] = p.getY(i); pos[i * 3 + 2] = p.getZ(i); }
     else pos.set(p.array.subarray(0, n * 3));
     const idx = Uint32Array.from(g.index.array);
     worker.postMessage({ id, pos, idx, far, shade }, [pos.buffer, idx.buffer]);
