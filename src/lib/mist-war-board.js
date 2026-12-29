@@ -141,9 +141,13 @@ export function createBoard(root, on) {
   // ── size ──────────────────────────────────────────────────────────────────
   function measure(keep) {
     if (!n) return;
+    // As tall as the window leaves room for under the top bar, but never so
+    // small that a short laptop window turns the coins into buttons.
+    const wide = innerWidth > 920, from = root.getBoundingClientRect().top + scrollY;
+    const roomy = Math.max(wide ? 500 : 300, innerHeight - from - (wide ? 18 : 84));
+    root.closest('.mw-war')?.style.setProperty('--b', `${roomy}px`);
     const W = root.clientWidth;
     if (!W) return;
-    const roomy = Math.max(300, innerHeight - (innerWidth > 920 ? 190 : 280));
     const fit = Math.floor(Math.min(W, roomy) / n);
     const mid = keep || [(viewEl.scrollLeft + viewEl.clientWidth / 2) / T, (viewEl.scrollTop + viewEl.clientHeight / 2) / T];
     const near = Math.max(fit, clamp(Math.floor(W / 7.5), 44, 76));

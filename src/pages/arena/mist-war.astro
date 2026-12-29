@@ -890,7 +890,7 @@ const ground = Object.values(TERRAIN);
 
   /* The board can only be as tall as the window, so everything over and beside
      it is held to the same width rather than drifting off to the edges. */
-  .mw-war { max-width: calc(max(300px, 100vh - 190px) + 1.6rem + 19.5rem); margin: 0 auto; }
+  .mw-war { max-width: calc(var(--b, 40rem) + 1.6rem + 19.5rem); margin: 0 auto; }
   .mw-field { display: grid; gap: 1.6rem; grid-template-columns: minmax(0, 1fr) 19.5rem; align-items: start; }
   .mw-boardwrap { position: relative; min-width: 0; }
   .mw-board { display: grid; justify-items: center; min-height: 12rem; }
