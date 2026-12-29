@@ -148,7 +148,7 @@ export const HOSTS = [
       traits: ['double'],
       note: 'Bred from an ordinary mare by the Rein that Thaerel carried. It moves twice while anything else moves once.',
     },
-    names: { lord: 'Dark Lord', herald: 'High General', warden: 'Lycan', seer: 'Night Witch', outrider: 'Drake', levy: 'Freedman' },
+    names: { lord: 'Dark Lord', herald: 'High General', warden: 'Lycaron', seer: 'Night Witch', outrider: 'Drake', levy: 'Freedman' },
   },
   {
     id: 'beasts',
