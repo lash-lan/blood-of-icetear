@@ -314,12 +314,12 @@ export const AGE_ART = {
 };
 export const RACE_ART = {
   'humans':             '/images/codex/first-human-enclave.jpg',
-  'elves':              '/images/codex/tiamel.jpg',
-  'half-elves':         '/images/codex/hsal-eraklah.jpg',
-  'beast-lords':        '/images/codex/godrian-greyhide.jpg',
+  'elves':              '/images/sagas/races/elves.webp',
+  'half-elves':         '/images/sagas/races/half-elves.webp',
+  'beast-lords':        '/images/sagas/races/beast-lords.webp',
   'other-fae-races':    '/images/codex/fae-garden-sanctuary.jpg',
   'other-mortal-races': '/images/codex/semi-oceanic-shore-kingdoms.jpg',
-  'red-rangers':        '/images/rangers/shaedra-nyxthorn.jpg',
+  'red-rangers':        '/images/sagas/races/red-rangers.webp',
 };
 
 // ─── HELPERS ─────────────────────────────────────────────────
