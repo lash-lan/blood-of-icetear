@@ -14,8 +14,11 @@
 //
 //   A turn is one move. Hold two shrines and it is two. Lose your Lord and
 //   your host leaves the field. The last Lord standing holds the bridge.
+//
+//   After a while the board itself closes. Akidna takes the outermost ring
+//   back every few rounds, so a war always comes to a meeting and an end.
 
-import { TERRAIN, ROLES, HOSTS, hostById, MUSTER, MAPGEN, LOG_LINES } from '../data/mist-war.js';
+import { TERRAIN, ROLES, HOSTS, hostById, MUSTER, MAPGEN, TIDE, LOG_LINES } from '../data/mist-war.js';
 
 export { TERRAIN, ROLES, HOSTS, hostById };
 
@@ -96,7 +99,7 @@ export function rollMap(size, shrineCount, r) {
 }
 
 /** Draw a host out of the bag until the budget is spent. */
-export function musterHost(host, r) {
+export function musterHost(host, r, budget = MUSTER.budget) {
   const drawn = [];
   let spent = 0;
   const bag = MUSTER.bag;
@@ -106,11 +109,11 @@ export function musterHost(host, r) {
   for (let i = 0; i < MUSTER.levyFloor; i++) { drawn.push('levy'); spent += ROLES.levy.cost; }
 
   let guard = 0;
-  while (spent < MUSTER.budget && guard++ < 200) {
+  while (spent < budget && guard++ < 200) {
     let roll = r() * total, chosen = bag[bag.length - 1].role;
     for (const b of bag) { roll -= b.weight; if (roll <= 0) { chosen = b.role; break; } }
     const def = chosen === 'unique' ? host.unique : ROLES[chosen];
-    if (spent + def.cost > MUSTER.budget) continue;
+    if (spent + def.cost > budget) continue;
     // One of a host's own piece at most. It is meant to be the thing you
     // remember about that game, not a squad.
     if (chosen === 'unique' && drawn.includes('unique')) continue;
@@ -184,7 +187,7 @@ function ringAround(size, terrain, taken, x, y, want) {
 
 /**
  * Begin a war.
- * @param {{hostId:string, kind:'human'|'captain', name:string}[]} seats
+ * @param {{hostId:string, kind:'human'|'captain', name:string, skill?:string}[]} seats
  */
 export function createGame(seats, seed = Math.floor(Math.random() * 1e9)) {
   const r = rng(seed);
@@ -199,23 +202,32 @@ export function createGame(seats, seed = Math.floor(Math.random() * 1e9)) {
       i, hostId: s.hostId, kind: s.kind, name: s.name,
       alive: true,
       seen: new Uint8Array(size * size),
+      // When each tile was last looked at, and where each enemy was last seen.
+      // Both are filled only from what this seat could really see.
+      fresh: new Array(size * size).fill(0),
+      ghosts: {},
       movesLeft: 1,
     })),
     pieces: [],
+    // Moving first is worth a good deal when the sides are this small, so who
+    // does it is drawn with everything else.
+    first: Math.floor(r() * n),
     turn: 0,
     round: 1,
     extraFor: null,
     log: [],
     over: null,
-    limit: 160,
+    tide: { ring: 0, next: TIDE.first[n] || 15 },
+    limit: 0,
   };
+  state.limit = lastRound(state);
 
   let nextId = 1;
   const taken = new Set();
   state.seats.forEach((seat, i) => {
     const host = hostById[seat.hostId];
     const [x, y] = points[i] || [0, 0];
-    const drawn = musterHost(host, r);
+    const drawn = musterHost(host, r, MUSTER.captains[seats[i].skill] || MUSTER.budget);
     taken.add(idx(size, x, y));
     const place = (roleId, px, py) => {
       const def = defOf(seat, roleId);
@@ -234,8 +246,103 @@ export function createGame(seats, seed = Math.floor(Math.random() * 1e9)) {
     });
   });
 
+  state.turn = state.first;
   beginTurn(state);
   return state;
+}
+
+// ─── the mist coming in ─────────────────────────────────────────────────────
+/** How far a tile stands from the nearest edge. The outermost ring is 0. */
+export const ringOf = (size, x, y) => Math.min(x, y, size - 1 - x, size - 1 - y);
+
+/** How many rings the mist will take before it stops at the bridge. */
+export const ringsToGo = (size) => Math.max(0, Math.floor((size - TIDE.keep) / 2));
+
+/** The round a war is called, once the last ring has gone and nobody has won. */
+function lastRound(state) {
+  return state.tide.next + (ringsToGo(state.size) - 1) * TIDE.every + TIDE.last;
+}
+
+/**
+ * Rounds until the edge goes under, and which ring it is. Null once the mist
+ * has come in as far as it means to, or in a war begun before it did.
+ */
+export function tideOf(state) {
+  if (!state.tide || state.tide.ring >= ringsToGo(state.size)) return null;
+  return { ring: state.tide.ring, rounds: state.tide.next - state.round };
+}
+
+/**
+ * Take the outermost ring back, and everything still standing on it. Everybody
+ * has had three rounds of warning, so who gets left behind is a decision.
+ *
+ * It was tried the kinder way first, with every piece driven a pace inward.
+ * That threw Lords down beside enemies at random, and wars came down to luck.
+ * Only a Lord is carried in now, because nobody should lose a whole war to
+ * the edge of the board.
+ */
+function tideStep(state) {
+  const { size, tide } = state;
+  if (!tide || tide.ring >= ringsToGo(size)) return false;
+  const left = tide.next - state.round;
+  if (left > 0) {
+    if (left <= 3 && tide.warned !== tide.ring) {
+      tide.warned = tide.ring;
+      say(state, LOG_LINES.tideWarn(left));
+    }
+    return false;
+  }
+  // Each ring goes just before a different host's turn. Otherwise the same
+  // one would always be first to strike when everybody is thrown together.
+  const n = state.seats.length;
+  if (left === 0 && state.turn !== ((state.first || 0) + tide.ring + 1) % n) return false;
+
+  const ring = tide.ring;
+  say(state, LOG_LINES.tide);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (ringOf(size, x, y) === ring) state.terrain[idx(size, x, y)] = 'deep';
+    }
+  }
+
+  const caught = state.pieces.filter((p) => p.alive && ringOf(size, p.x, p.y) === ring);
+  const mid = (size - 1) / 2;
+  for (const p of caught) {
+    const seat = state.seats[p.seat];
+    const name = `${hostById[seat.hostId].short} ${rankName(seat, p)}`;
+    let best = null, bestD = Infinity;
+    for (let reach = 1; p.role === 'lord' && reach <= size && !best; reach++) {
+      for (let dy = -reach; dy <= reach; dy++) {
+        for (let dx = -reach; dx <= reach; dx++) {
+          const x = p.x + dx, y = p.y + dy;
+          if (!inBounds(size, x, y) || ringOf(size, x, y) <= ring) continue;
+          if (!TERRAIN[state.terrain[idx(size, x, y)]].walk || pieceAt(state, x, y)) continue;
+          const d = Math.hypot(x - mid, y - mid) + Math.hypot(dx, dy) * 3;
+          if (d < bestD) { bestD = d; best = [x, y]; }
+        }
+      }
+    }
+    if (best) { [p.x, p.y] = best; say(state, LOG_LINES.driven(name)); }
+    else { p.alive = false; say(state, LOG_LINES.swallowed(name)); }
+  }
+
+  tide.ring += 1;
+  tide.next = state.round + TIDE.every;
+  clearFallen(state);
+  for (const s of state.seats) if (s.alive) remember(state, s.i);
+  return true;
+}
+
+/** A host without a Lord leaves the field, and everything it had goes with it. */
+function clearFallen(state, result) {
+  for (const s of state.seats) {
+    if (!s.alive) continue;
+    if (state.pieces.some((p) => p.alive && p.seat === s.i && p.role === 'lord')) continue;
+    s.alive = false;
+    for (const p of state.pieces) if (p.seat === s.i) p.alive = false;
+    say(state, LOG_LINES.lost(hostById[s.hostId].name));
+    if (result) result.eliminated.push(s.i);
+  }
 }
 
 // ─── sight ──────────────────────────────────────────────────────────────────
@@ -304,7 +411,37 @@ export function piecesVisibleTo(state, seatIndex, vis = visibleTo(state, seatInd
 /** Fold what is seen now into what this seat remembers of the ground. */
 export function remember(state, seatIndex, vis = visibleTo(state, seatIndex)) {
   const seat = state.seats[seatIndex];
-  for (let i = 0; i < vis.length; i++) if (vis[i]) seat.seen[i] = 1;
+  for (let i = 0; i < vis.length; i++) {
+    if (!vis[i]) continue;
+    seat.seen[i] = 1;
+    if (seat.fresh) seat.fresh[i] = state.round;
+  }
+  if (!seat.ghosts) return;
+
+  // Where the enemy was last seen. Look at a tile and find it empty, and the
+  // memory of whoever stood there goes with it.
+  const shown = piecesVisibleTo(state, seatIndex, vis);
+  for (const [id, g] of Object.entries(seat.ghosts)) {
+    if (vis[idx(state.size, g.x, g.y)] || !state.seats[g.seat].alive
+        || state.round - g.round > GHOST_LIFE) delete seat.ghosts[id];
+  }
+  for (const p of shown) {
+    if (p.seat === seatIndex) continue;
+    seat.ghosts[p.id] = { x: p.x, y: p.y, seat: p.seat, role: p.role, glyph: p.glyph, round: state.round };
+  }
+}
+
+/** How many rounds a last sighting is worth anything. */
+export const GHOST_LIFE = 8;
+
+/** Enemies this seat remembers but cannot see at this moment. */
+export function ghostsOf(state, seatIndex, shown) {
+  const seat = state.seats[seatIndex];
+  if (!seat || !seat.ghosts) return [];
+  const now = new Set((shown || piecesVisibleTo(state, seatIndex)).map((p) => p.id));
+  return Object.entries(seat.ghosts)
+    .filter(([id]) => !now.has(Number(id)))
+    .map(([id, g]) => ({ id: Number(id), ...g, age: state.round - g.round }));
 }
 
 // ─── moving ─────────────────────────────────────────────────────────────────
@@ -401,19 +538,11 @@ export function applyMove(state, pieceId, x, y) {
 
   if (piece.alive) { piece.x = x; piece.y = y; }
 
-  // A host without a Lord leaves the field, and everything it had goes with it.
-  for (const s of state.seats) {
-    if (!s.alive) continue;
-    const hasLord = state.pieces.some((p) => p.alive && p.seat === s.i && p.role === 'lord');
-    if (!hasLord) {
-      s.alive = false;
-      for (const p of state.pieces) if (p.seat === s.i) p.alive = false;
-      say(state, LOG_LINES.lost(hostById[s.hostId].name));
-      result.eliminated.push(s.i);
-    }
-  }
+  clearFallen(state, result);
 
-  remember(state, piece.seat);
+  // Everyone still in the war sees what just happened in front of them, which
+  // is what keeps their memory of the field honest.
+  for (const s of state.seats) if (s.alive) remember(state, s.i);
 
   // The Nightmare moves twice. It may also stop, which is why this is an
   // offer rather than a second compulsory move.
@@ -439,7 +568,8 @@ export function endTurn(state) {
   let guard = 0;
   do {
     state.turn = (state.turn + 1) % state.seats.length;
-    if (state.turn === 0) state.round += 1;
+    if (state.turn === (state.first || 0)) state.round += 1;
+    tideStep(state);
   } while (!state.seats[state.turn].alive && guard++ < 20);
 
   beginTurn(state);
@@ -516,6 +646,8 @@ export function viewFor(state, seatIndex) {
     ? state.terrain.map(() => 1)
     : Array.from(seat.seen);
   const lit = seeAll ? known : Array.from(vis);
+  // The mist coming in is not a secret: every host is told what has gone.
+  state.terrain.forEach((t, i) => { if (t === 'deep') { terrain[i] = 'deep'; known[i] = 1; } });
 
   return {
     seed: state.seed, size: state.size, terrain, known, lit,
@@ -532,6 +664,8 @@ export function viewFor(state, seatIndex) {
     })),
     turn: state.turn, round: state.round, extraFor: state.extraFor,
     log: state.log, over: state.over, you: seeAll ? null : seatIndex,
+    tide: state.tide || null,
+    ghosts: seeAll ? [] : ghostsOf(state, seatIndex, shown),
   };
 }
 
@@ -576,7 +710,14 @@ export function submitMove(state, seatIndex, pieceId, x, y) {
   if (!piece || !piece.alive || piece.seat !== seatIndex) return { ok: false, why: 'not your piece' };
   if (state.extraFor && state.extraFor !== pieceId) return { ok: false, why: 'the Nightmare is still riding' };
   const landing = resolveMove(state, piece, x, y);
-  if (!landing) return { ok: false, why: 'blocked', bumped: true };
+  if (!landing) {
+    // It costs nothing to walk into a crag nobody had seen, but it is seen now.
+    const seat = state.seats[seatIndex];
+    if (inBounds(state.size, x, y) && !TERRAIN[state.terrain[idx(state.size, x, y)]].walk) {
+      seat.seen[idx(state.size, x, y)] = 1;
+    }
+    return { ok: false, why: 'blocked', bumped: true };
+  }
   const result = applyMove(state, pieceId, landing.x, landing.y);
   if (!result) return { ok: false, why: 'blocked' };
   return { ok: true, landing, result, short: landing.x !== x || landing.y !== y };

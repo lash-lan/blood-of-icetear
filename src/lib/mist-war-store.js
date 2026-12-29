@@ -10,7 +10,7 @@
 
 import { env } from 'cloudflare:workers';
 import { createGame, pack, unpack, viewFor, submitMove, endTurn } from './mist-war.js';
-import { chooseMove } from './mist-war-ai.js';
+import { playCaptain } from './mist-war-ai.js';
 import { HOSTS } from '../data/mist-war.js';
 
 // No vowels and no look-alikes, so a code can be read down a phone line.
@@ -109,6 +109,7 @@ export async function create(want) {
   const state = createGame(chosen.map((s) => ({
     hostId: s.hostId,
     kind: s.kind === 'recruit' || s.kind === 'captain' || s.kind === 'warlord' ? 'captain' : 'human',
+    skill: s.kind,
     name: HOSTS.find((h) => h.id === s.hostId).short,
   })), seed);
 
@@ -154,9 +155,7 @@ async function runCaptains(war, limit = 40) {
     if (st.over) break;
     const seat = war.seats[st.turn];
     if (!seat || seat.kind !== 'captain' || !st.seats[st.turn].alive) break;
-    const move = chooseMove(st, st.turn, seat.skill || 'captain');
-    if (move) submitMove(st, st.turn, move.piece.id, move.x, move.y);
-    else endTurn(st);
+    playCaptain(st, seat.skill || 'captain');
     moved = true;
   }
   if (moved) { war.version += 1; await write(war); }

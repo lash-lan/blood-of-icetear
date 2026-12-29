@@ -1,16 +1,19 @@
 ---
 import SectionLayout from '../../layouts/SectionLayout.astro';
-import { HOSTS, TERRAIN, ROLES } from '../../data/mist-war.js';
+import { HOSTS, TERRAIN, ROLES, MUSTER, TIDE } from '../../data/mist-war.js';
+import { coinStyle } from '../../lib/mist-war-board.js';
 
 // The board, the hosts and the fog are all built in the browser, because the
-// whole game is one person's private view of a shared map and there is no
-// server to keep a secret on. Everything this page knows about the rules
-// comes from src/lib/mist-war.js, which does not draw anything.
+// whole game is one person's private view of a shared map. Everything this
+// page knows about the rules comes from src/lib/mist-war.js, which does not
+// draw, and everything it shows is drawn by src/lib/mist-war-board.js, which
+// does not know the rules.
 const skills = [
-  ['recruit', 'Recruit', 'Blunders about. Will walk into a blade.'],
-  ['captain', 'Captain', 'Guards its Lord and takes trades that are worth taking.'],
-  ['warlord', 'Warlord', 'Patient. Will wait in a wood for you to walk past it.'],
+  ['recruit', 'Recruit', 'Brings a smaller host and blunders about. A first war.'],
+  ['captain', 'Captain', 'An even fight. Guards its Lord and looks before it moves.'],
+  ['warlord', 'Warlord', 'Brings a larger host, remembers where it saw you, and thinks ahead.'],
 ];
+const ground = Object.values(TERRAIN);
 ---
 <SectionLayout
   title="The Mist War | Blood of Icetear"
@@ -21,217 +24,300 @@ const skills = [
   tagline="Akidna lies drowned beneath the northern sea, and her mist covers the only road between the continents. Five hosts walk into it."
   compact={true}
 >
-  <div class="wrap">
+  <div class="wrap mw" id="mw">
 
     <!-- ── setting the field ────────────────────────────────────────────── -->
-    <section class="setup" id="setup">
-      <h2>Call the hosts</h2>
-      <p class="lede">
-        Two to five banners. Give one to yourself and the rest to Captains, or
-        sit several people round the same screen and the board will veil
-        itself as it passes between you.
-      </p>
-
-      <ul class="hosts" id="hostList">
+    <section class="mw-setup" id="setup">
+      <h2>Choose your banner</h2>
+      <div class="mw-pickrow" id="pickRow" role="radiogroup" aria-label="Your banner">
         {HOSTS.map((h, i) => (
-          <li class="host" data-host={h.id} style={`--host:${h.colour};--ink:${h.ink}`}>
-            <div class="host-id">
-              <span class="host-pip"></span>
-              <div>
-                <strong>{h.name}</strong>
-                <span class="host-seat">{h.seat}</span>
-              </div>
-            </div>
-            <p class="host-blurb">{h.blurb}</p>
-            <p class="host-unique">
-              <span class="host-glyph">{h.unique.glyph}</span>
-              <span><strong>{h.unique.rank}.</strong> {h.unique.note}</span>
-            </p>
-            <div class="host-pick" role="radiogroup" aria-label={`Who plays ${h.name}`}>
-              <button type="button" data-seatkind="off" class="on">Empty</button>
-              <button type="button" data-seatkind="human">Player</button>
-              {skills.map(([id, name, note]) => (
-                <button type="button" data-seatkind={id} title={note}>{name}</button>
-              ))}
-            </div>
-          </li>
+          <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} class:list={['mw-pick', { on: i === 0 }]}
+                  data-pick={h.id} style={`--host:${h.colour};--ink:${h.ink}`}>
+            <span class="mw-coin big" style={coinStyle(h.id, 'lord')}></span>
+            <strong>{h.short}</strong>
+            <span class="mw-won" data-won={h.id}></span>
+          </button>
         ))}
-      </ul>
-
-      <div class="setup-foot">
-        <label class="seedbox">
-          <span>Seed</span>
-          <input type="text" id="seed" inputmode="numeric" placeholder="roll one" />
-          <small>The same seed rolls the same ground and the same hosts. Leave it empty for a new war.</small>
-        </label>
-        <button type="button" id="start" class="go">March on this screen</button>
       </div>
-      <p class="warn" id="setupWarn" hidden>Two banners at least, or there is nobody to fight.</p>
+      {HOSTS.map((h, i) => (
+        <div class="mw-about" data-about={h.id} hidden={i !== 0} style={`--host:${h.colour}`}>
+          <p class="mw-name"><strong>{h.name}</strong><span>{h.seat}</span></p>
+          <p>{h.blurb}</p>
+          <p class="mw-uniq">
+            <span class="mw-coin" style={coinStyle(h.id, 'unique')}></span>
+            <span><strong>{h.unique.rank}.</strong> {h.unique.note} <em>Only this banner can draw it, and not every time.</em></span>
+          </p>
+        </div>
+      ))}
 
-      <div class="apart">
-        <h2>Or fight it from your own phones</h2>
-        <p class="lede">
+      <div class="mw-against">
+        <div>
+          <span class="mw-lab" id="foesLab">Enemies</span>
+          <div class="mw-seg" id="foes" role="radiogroup" aria-labelledby="foesLab">
+            {[1, 2, 3, 4].map((k) => <button type="button" role="radio" data-foes={k} aria-checked={k === 1 ? 'true' : 'false'} class:list={{ on: k === 1 }}>{k}</button>)}
+          </div>
+        </div>
+        <div>
+          <span class="mw-lab" id="skillLab">Who leads them</span>
+          <div class="mw-seg" id="skill" role="radiogroup" aria-labelledby="skillLab">
+            {skills.map(([id, name]) => <button type="button" role="radio" data-skill={id} aria-checked={id === 'recruit' ? 'true' : 'false'} class:list={{ on: id === 'recruit' }}>{name}</button>)}
+          </div>
+        </div>
+        <button type="button" id="quick" class="mw-go">March</button>
+      </div>
+      <p class="mw-dim" id="skillNote">{skills[0][2]}</p>
+
+      <details class="mw-more">
+        <summary>Set every banner yourself, or share one screen</summary>
+        <p class="mw-lede">
+          Two to five banners. Give one to yourself and the rest to Captains, or
+          sit several people round the same screen and the board will veil
+          itself as it passes between you.
+        </p>
+        <ul class="mw-hosts" id="hostList">
+          {HOSTS.map((h) => (
+            <li class="host" data-host={h.id} style={`--host:${h.colour};--ink:${h.ink}`}>
+              <span class="mw-coin" style={coinStyle(h.id, 'lord')}></span>
+              <strong>{h.name}</strong>
+              <div class="mw-kinds" role="radiogroup" aria-label={`Who plays ${h.name}`}>
+                <button type="button" data-seatkind="off" class="on">Empty</button>
+                <button type="button" data-seatkind="human">Player</button>
+                {skills.map(([id, name, note]) => (
+                  <button type="button" data-seatkind={id} title={note}>{name}</button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div class="mw-foot">
+          <label class="mw-box">
+            <span>Seed</span>
+            <input type="text" id="seed" inputmode="numeric" placeholder="roll one" />
+            <small>The same seed rolls the same ground and the same hosts. Leave it empty for a new war.</small>
+          </label>
+          <button type="button" id="start" class="mw-go">March on this screen</button>
+        </div>
+        <p class="mw-warn" id="setupWarn" hidden>Two banners at least, or there is nobody to fight.</p>
+      </details>
+
+      <details class="mw-more" id="apart">
+        <summary>Fight it from your own phones</summary>
+        <p class="mw-lede">
           Open a war and the board is kept on the server instead of on this
           screen, so everyone plays on their own device and nobody can see
-          anyone else's fog. Mark a banner <strong>Player</strong> for each
+          anyone else's fog. In the list above, mark a banner <strong>Player</strong> for each
           person joining. The first belongs to you, the rest are left open for
           whoever has the code.
         </p>
-        <div class="apart-row">
-          <button type="button" id="open" class="go">Open a war</button>
-          <span class="or">or</span>
-          <label class="codebox">
+        <div class="mw-foot">
+          <button type="button" id="open" class="mw-go">Open a war</button>
+          <span class="mw-dim">or</span>
+          <label class="mw-box">
             <span>Join with a code</span>
-            <input type="text" id="joinCode" maxlength="6" placeholder="ABCD" autocomplete="off" />
+            <input type="text" id="joinCode" class="code" maxlength="6" placeholder="BCDF" autocomplete="off" />
           </label>
-          <button type="button" id="joinGo" class="ghost">Join</button>
+          <button type="button" id="joinGo" class="mw-ghost">Join</button>
         </div>
-        <p class="warn" id="netWarn" hidden></p>
-
-        <div class="lobby" id="lobby" hidden>
-          <p class="lobby-eyebrow">The war is open. Send this to the others.</p>
-          <strong class="lobby-code" id="lobbyCode">—</strong>
-          <button type="button" class="ghost" id="copyLink">Copy the link</button>
-          <ul class="lobby-seats" id="lobbySeats"></ul>
-          <p class="dim small" id="lobbyNote">Waiting for the banners to be taken.</p>
+        <p class="mw-warn" id="netWarn" hidden></p>
+        <div class="mw-lobby" id="lobby" hidden>
+          <p class="mw-lab">The war is open. Send this to the others.</p>
+          <strong class="mw-code" id="lobbyCode">...</strong>
+          <button type="button" class="mw-ghost" id="copyLink">Copy the link</button>
+          <ul id="lobbySeats"></ul>
+          <p class="mw-dim" id="lobbyNote">Waiting for the banners to be taken.</p>
         </div>
-      </div>
+      </details>
     </section>
 
     <!-- ── the war ──────────────────────────────────────────────────────── -->
-    <section class="war" id="war" hidden>
-      <div class="banner" id="banner">
-        <span class="banner-pip" id="bannerPip"></span>
-        <div class="banner-who">
-          <strong id="bannerName">—</strong>
-          <span id="bannerNote">—</span>
+    <section class="mw-war" id="war" hidden>
+      <div class="mw-hud" id="banner">
+        <span class="mw-coin" id="bannerCoin"></span>
+        <div class="mw-who" aria-live="polite">
+          <strong id="bannerName"></strong>
+          <span id="bannerNote"></span>
         </div>
-        <div class="banner-stats" id="bannerStats"></div>
-        <button type="button" id="endTurn" class="ghost">End turn</button>
+        <div class="mw-chips" id="bannerStats"></div>
+        <div class="mw-tools">
+          <button type="button" id="zoom" class="mw-tool" aria-label="Closer or whole field" title="Closer or whole field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+          </button>
+          <button type="button" id="sound" class="mw-tool" aria-label="Sound" aria-pressed="true" title="Sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" /><path class="wave" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></svg>
+          </button>
+          <button type="button" id="endTurn" class="mw-ghost">End turn</button>
+        </div>
       </div>
 
-      <div class="field">
-        <div class="boardwrap">
-          <div class="board" id="board" role="grid" aria-label="The bridge"></div>
-          <div class="veil" id="veil" hidden>
-            <p class="veil-eyebrow">The mist closes</p>
-            <strong id="veilName">—</strong>
-            <p class="veil-note">Hand the board on. Nobody else should be looking at it.</p>
-            <button type="button" id="veilGo" class="go">I have it</button>
+      <div class="mw-field">
+        <div class="mw-boardwrap">
+          <div class="mw-board" id="board"></div>
+          <p class="mw-toast" id="toast" role="status" hidden></p>
+          <div class="mw-veil" id="veil" hidden>
+            <p class="mw-lab">The mist closes</p>
+            <strong id="veilName"></strong>
+            <p>Hand the board on. Nobody else should be looking at it.</p>
+            <button type="button" id="veilGo" class="mw-go">I have it</button>
           </div>
-          <div class="over" id="over" hidden>
-            <p class="over-eyebrow">The bridge is held</p>
-            <strong id="overName">—</strong>
+          <div class="mw-veil" id="over" hidden>
+            <span class="mw-coin huge" id="overCoin"></span>
+            <p class="mw-lab" id="overEyebrow">The bridge is held</p>
+            <strong id="overName"></strong>
             <p id="overNote"></p>
-            <div class="over-btns">
-              <button type="button" id="again" class="go">March again</button>
-              <button type="button" id="back" class="ghost">Change the hosts</button>
+            <p class="mw-tally" id="overTally"></p>
+            <div class="mw-foot center">
+              <button type="button" id="again" class="mw-go">March again</button>
+              <button type="button" id="see" class="mw-ghost">See the field</button>
+              <button type="button" id="back" class="mw-ghost">Change the hosts</button>
             </div>
           </div>
         </div>
 
-        <aside class="side">
-          <div class="panel" id="sel">
-            <h3>Nothing chosen</h3>
-            <p class="dim">Touch one of your own pieces to see where it may go.</p>
-          </div>
-
-          <div class="panel roster" id="roster"></div>
-
-          <div class="panel">
-            <h3>The ground</h3>
-            <ul class="legend">
-              {Object.values(TERRAIN).map((t) => (
-                <li>
-                  <span class={`sw sw-${t.id}`}>{t.glyph}</span>
-                  <span><strong>{t.name}.</strong> {t.note}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div class="panel">
+        <aside class="mw-side">
+          <p class="mw-tip" id="tip" hidden></p>
+          <div class="mw-panel mw-sel" id="sel" aria-live="polite"></div>
+          <div class="mw-panel" id="roster"></div>
+          <div class="mw-panel">
             <h3>The word from the field</h3>
-            <ol class="log" id="log"></ol>
+            <ol class="mw-log" id="log"></ol>
           </div>
+          <button type="button" id="leave" class="mw-ghost">Leave this war</button>
         </aside>
       </div>
-
-      <details class="rules">
-        <summary>How it is played</summary>
-        <div class="rules-body">
-          <p>
-            A turn is one move. Hold two shrines at the start of your turn and
-            it is two. Take a piece by moving on to it. Lose your Lord and your
-            host leaves the field, every piece with it. The last Lord standing
-            holds the bridge.
-          </p>
-          <p>
-            <strong>You see only what your own pieces can see.</strong> Ground
-            you have walked stays on the map as memory, but what is standing on
-            it now does not. A wood or a mistwell blocks the eye, and a piece
-            standing inside one sees a single pace in any direction. A crag
-            stops both the eye and the foot.
-          </p>
-          <p>
-            A piece that slides must stop when it enters a wood or a mistwell,
-            because undergrowth and pooled fog break a charge. The Behemoth
-            does not care.
-          </p>
-          <ul class="pieces">
-            {Object.values(ROLES).map((r) => (
-              <li><span class="pg">{r.glyph}</span> <strong>{r.rank}.</strong> {r.note}</li>
-            ))}
-          </ul>
-          <p class="dim">
-            Every host also fields one piece that only it can field, drawn from
-            the same bag as the rest, so you may not get it at all.
-          </p>
-        </div>
-      </details>
     </section>
+
+    <details class="mw-more mw-rules">
+      <summary>How it is played</summary>
+      <div class="mw-rulesbody">
+        <p>
+          A turn is one move. Hold two shrines at the start of your turn and
+          it is two. Take a piece by moving on to it. Lose your Lord and your
+          host leaves the field, every piece with it. The last Lord standing
+          holds the bridge.
+        </p>
+        <p>
+          <strong>You see only what your own pieces can see.</strong> Ground
+          you have walked stays on the map as memory, but what is standing on
+          it now does not. A faded coin is where you last saw somebody. You may
+          aim a piece into the mist: it goes as far as it truly can, and stops
+          at the first thing it meets.
+        </p>
+        <p>
+          <strong>The edge does not last.</strong> From round {TIDE.first[2]} or a little
+          later, Akidna takes the outermost ring of the field back every {TIDE.every} rounds.
+          It is marked three rounds ahead. Anything still standing there when it
+          goes is lost, except a Lord, who is carried in.
+        </p>
+        <p>
+          A piece that slides must stop when it enters a wood or a mistwell,
+          because undergrowth and pooled fog break a charge. The Behemoth
+          does not care.
+        </p>
+        <p>
+          Every host is drawn from a bag worth {MUSTER.budget} points, so no two are alike.
+          Recruits are given {MUSTER.captains.recruit} and Warlords {MUSTER.captains.warlord}.
+        </p>
+        <ul class="mw-ground">
+          {ground.map((t) => (
+            <li><span class={`mw-sw s-${t.id}`}></span><span><strong>{t.name}.</strong> {t.note}</span></li>
+          ))}
+        </ul>
+        <ul class="mw-ground">
+          {Object.values(ROLES).map((r) => (
+            <li><span class={`mw-rank r-${r.id}`}></span><span><strong>{r.rank}.</strong> {r.note}</span></li>
+          ))}
+          <li><span class="mw-rank r-unique"></span><span><strong>The one of its kind.</strong> Every host has one piece that only it can field, drawn from the same bag, so you may not get it at all.</span></li>
+        </ul>
+        <p class="mw-dim">
+          Sounds: cut and layered from the Oculus Audio Pack 1, &copy; 2015 Oculus VR, LLC (CC BY 4.0),
+          ESC-10, collected by Karol J. Piczak (CC BY 3.0), and public domain recordings.
+        </p>
+      </div>
+    </details>
   </div>
 </SectionLayout>
 
 <script>
-  import {
-    createGame, legalMoves, applyMove, endTurn, visibleTo, piecesVisibleTo,
-    shrinesHeld, livingOf, rankName, idx,
-    TERRAIN, ROLES, HOSTS, hostById,
-  } from '../../lib/mist-war.js';
-  import { chooseMove } from '../../lib/mist-war-ai.js';
+  import { createGame, legalMoves, submitMove, endTurn, viewFor, rankName, tideOf, HOSTS, ROLES, TERRAIN, hostById } from '../../lib/mist-war.js';
+  import { playCaptain } from '../../lib/mist-war-ai.js';
+  import { createBoard, coinStyle } from '../../lib/mist-war-board.js';
+  import { play, soundOn, setSound, wakeSound } from '../../lib/mist-war-sound.js';
 
   const $ = (id) => document.getElementById(id);
-  const board = $('board');
+  const keep = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(`mw:${k}`)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(`mw:${k}`, JSON.stringify(v)); } catch { /* a private window */ } },
+  };
 
-  // Two ways to play the same game. On this screen the whole board lives in
-  // this tab and the fog is kept by not drawing it. Across phones the board
-  // lives on the server and this tab is only ever sent what it may see, so
-  // there is nothing to peek at even in the network traffic.
+  // Two ways to play the same game. On this screen the whole war lives in this
+  // tab. Across phones it lives on the server. Either way this page only ever
+  // draws from `view`, which is what one seat is allowed to know, so the fog
+  // cannot leak by accident in one mode and not the other.
   let mode = 'local';          // 'local' | 'net'
-  let game = null;             // the whole board, local play only
-  let view = null;             // the fogged view, net play only
+  let game = null;             // the whole war, local play only
+  let view = null;             // what is on the screen
   let net = null;              // { code, token, seat, version }
   let poll = null;
-
-  let selected = null;
-  let viewSeat = null;
+  let selected = null;         // one of my pieces
+  let looking = null;          // somebody else's, being looked at
   let veiled = false;
-  let thinking = false;
+  let busy = false;
+  let run = 0;                 // goes up with every war, so an old one's timers die
+  let tally = { took: 0, lost: 0, start: 0 };
+  let fell = false;            // my own host is gone, and I have been told
+  let board = null;
 
-  /** Whichever object the rules can be asked about right now. */
-  const S = () => (mode === 'net' ? view : game);
+  // ── choosing a banner ─────────────────────────────────────────────────────
+  let mine = keep.get('banner', HOSTS[0].id), foes = keep.get('foes', 1), skill = keep.get('skill', 'recruit');
+  if (!hostById[mine]) mine = HOSTS[0].id;
+  const NOTES = {
+    recruit: 'Brings a smaller host and blunders about. A first war.',
+    captain: 'An even fight. Guards its Lord and looks before it moves.',
+    warlord: 'Brings a larger host, remembers where it saw you, and thinks ahead.',
+  };
+  if (!NOTES[skill]) skill = 'recruit';
+  const radio = (box, attr, v) => {
+    for (const b of document.querySelectorAll(`${box} [data-${attr}]`)) {
+      const is = b.dataset[attr] === String(v);
+      b.classList.toggle('on', is); b.setAttribute('aria-checked', String(is));
+    }
+  };
+  function paintChoice() {
+    radio('#pickRow', 'pick', mine); radio('#foes', 'foes', foes); radio('#skill', 'skill', skill);
+    for (const el of document.querySelectorAll('[data-about]')) el.hidden = el.dataset.about !== mine;
+    $('skillNote').textContent = NOTES[skill];
+    const won = keep.get('won', {});
+    for (const el of document.querySelectorAll('[data-won]')) {
+      const w = won[el.dataset.won] || 0;
+      el.textContent = w ? `${w} won` : '';
+    }
+  }
+  $('setup').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick],[data-foes],[data-skill]');
+    if (!b) return;
+    if (b.dataset.pick) { mine = b.dataset.pick; keep.set('banner', mine); }
+    if (b.dataset.foes) { foes = +b.dataset.foes; keep.set('foes', foes); }
+    if (b.dataset.skill) { skill = b.dataset.skill; keep.set('skill', skill); }
+    paintChoice();
+  });
+  paintChoice();
 
-  // ── setting the field ─────────────────────────────────────────────────────
+  $('quick').addEventListener('click', () => {
+    // Which banners answer is drawn fresh each time.
+    const others = HOSTS.filter((h) => h.id !== mine).map((h) => [Math.random(), h]).sort((a, b) => a[0] - b[0]).slice(0, foes).map((q) => q[1]);
+    const seats = HOSTS.filter((h) => h.id === mine || others.includes(h)).map((h) => (h.id === mine
+      ? { hostId: h.id, kind: 'human', skill: null, name: h.short }
+      : { hostId: h.id, kind: 'captain', skill, name: h.short }));
+    beginLocal(seats, Math.floor(Math.random() * 1e9));
+  });
+
+  // ── setting every banner by hand ──────────────────────────────────────────
   const picks = new Map(HOSTS.map((h, i) => [h.id, i < 3 ? (i === 0 ? 'human' : 'captain') : 'off']));
-
   function paintPicks() {
     for (const li of document.querySelectorAll('.host')) {
       const id = li.dataset.host;
       li.classList.toggle('is-on', picks.get(id) !== 'off');
-      for (const b of li.querySelectorAll('[data-seatkind]')) {
-        b.classList.toggle('on', b.dataset.seatkind === picks.get(id));
-      }
+      for (const b of li.querySelectorAll('[data-seatkind]')) b.classList.toggle('on', b.dataset.seatkind === picks.get(id));
     }
   }
   $('hostList').addEventListener('click', (e) => {
@@ -241,49 +327,392 @@ const skills = [
     paintPicks();
   });
   paintPicks();
-
   const chosenSeats = () => HOSTS.filter((h) => picks.get(h.id) !== 'off');
 
   $('start').addEventListener('click', () => {
     const seats = chosenSeats().map((h) => {
       const kind = picks.get(h.id);
-      return {
-        hostId: h.id,
-        kind: kind === 'human' ? 'human' : 'captain',
-        skill: kind === 'human' ? null : kind,
-        name: h.short,
-      };
+      return { hostId: h.id, kind: kind === 'human' ? 'human' : 'captain', skill: kind === 'human' ? null : kind, name: h.short };
     });
     if (seats.length < 2) { $('setupWarn').hidden = false; return; }
     $('setupWarn').hidden = true;
     const raw = $('seed').value.trim();
-    const seed = raw ? ([...raw].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)) : Math.floor(Math.random() * 1e9);
-    beginLocal(seats, seed);
+    beginLocal(seats, raw ? ([...raw].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)) : Math.floor(Math.random() * 1e9));
   });
 
+  // ── going to war and coming home ──────────────────────────────────────────
+  function toWar() {
+    $('setup').hidden = true;
+    $('war').hidden = false;
+    $('over').hidden = true;
+    $('veil').hidden = true;
+    document.documentElement.classList.add('mw-at-war');
+    board = board || createBoard($('board'), { onTile });
+    board.remeasure();
+    scrollTo({ top: 0, behavior: 'instant' });
+    wakeSound();
+  }
+  function home() {
+    run += 1;
+    stopPolling();
+    net = null; view = null; game = null; mode = 'local'; busy = false; veiled = false;
+    $('over').hidden = true; $('war').hidden = true; $('setup').hidden = false; $('lobby').hidden = true;
+    document.documentElement.classList.remove('mw-at-war');
+    paintChoice();
+    scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   function beginLocal(seats, seed) {
+    run += 1;
     mode = 'local';
     stopPolling();
     game = createGame(seats, seed);
     game.seats.forEach((s, i) => { s.skill = seats[i].skill; });
-    selected = null;
-    $('setup').hidden = true;
-    $('war').hidden = false;
-    $('over').hidden = true;
-    $('seed').value = String(seed);
-    buildBoard(game.size);
-    openTurn();
+    selected = null; looking = null; veiled = false; busy = false;
+    tally = { took: 0, lost: 0, start: 0 }; fell = false; veilFor = null; lastTurn = '';
+    toWar();
+    see(true);
+    say('mist', 'Everything past your own eyes is mist. Touch one of your coins to begin.');
+    nextTurn();
   }
+
+  const humans = () => game.seats.filter((s) => s.kind === 'human' && s.alive);
+
+  /** Whose eyes the screen is looking through. Null hides nothing. */
+  let eyes = null;
+  function whoSees() {
+    if (game.over) return null;
+    const cur = game.seats[game.turn];
+    if (cur.kind === 'human' && cur.alive) return cur.i;
+    const h = humans();
+    if (!h.length) return null;
+    return h.some((s) => s.i === eyes) ? eyes : h[0].i;
+  }
+
+  /** Take a fresh look at the war, put it on the board, and make its noise. */
+  function see(fresh = false, quiet = false) {
+    if (mode === 'local') { eyes = whoSees(); view = viewFor(game, eyes); }
+    if (selected && !view.pieces.some((p) => p.id === selected)) selected = null;
+    if (looking && !view.pieces.some((p) => p.id === looking)) looking = null;
+    const did = board.show(view, { ...marks(), fresh });
+    const me = view.seats[view.you];
+    if (me) {
+      if (fresh) tally.start = me.standing;
+      tally.lost = me.alive ? tally.start - me.standing : tally.lost + (tally.dead ? 0 : 1);
+      tally.dead = !me.alive;
+    }
+    if (fresh) {
+      const lord = view.pieces.find((p) => p.seat === view.you && p.role === 'lord');
+      board.zoom(innerWidth <= 920);
+      if (lord) board.look(lord.x, lord.y, false);
+    }
+    if (!quiet) {
+      if (did.tide) play('tide');
+      else if (did.took && did.took.role === 'lord') play('lord', 0.12);
+      else if (did.took) play('take', 0.12);
+      else if (did.moved) play('move');
+    }
+    paint();
+    return did;
+  }
+
+  /** What to draw over the board for whatever is chosen. */
+  function marks() {
+    const sel = selected && view.pieces.find((p) => p.id === selected);
+    const foe = !sel && looking && view.pieces.find((p) => p.id === looking);
+    return {
+      selected: sel ? sel.id : null,
+      moves: sel ? legalMoves(view, sel) : [],
+      reach: foe ? legalMoves(view, foe) : [],
+      danger: danger(),
+    };
+  }
+
+  /** My Lord, if something I can see could take it on its next move. */
+  function danger() {
+    const lord = view.pieces.find((p) => p.seat === view.you && p.role === 'lord');
+    if (!lord || view.over) return null;
+    return view.pieces.some((p) => p.seat !== view.you && legalMoves(view, p).some((m) => m.x === lord.x && m.y === lord.y)) ? lord.id : null;
+  }
+  const remark = () => { board.mark(marks()); paint(); };
+
+  const myTurn = () => !!view && !view.over && (mode === 'net'
+    ? view.turn === view.you : game.seats[game.turn].kind === 'human' && !veiled);
+
+  // ── touching the board ────────────────────────────────────────────────────
+  async function onTile(x, y) {
+    if (!view || veiled || busy) return;
+    const here = view.pieces.find((p) => p.x === x && p.y === y);
+    const sel = selected && view.pieces.find((p) => p.id === selected);
+
+    if (sel && myTurn()) {
+      const m = legalMoves(view, sel).find((q) => q.x === x && q.y === y);
+      if (m) return order(sel, x, y);
+    }
+    if (here && here.seat === view.you && myTurn() && (!view.extraFor || view.extraFor === here.id)) {
+      selected = selected === here.id ? null : here.id; looking = null;
+      if (selected) play('pick');
+    } else if (here && here.id !== selected) {
+      selected = view.extraFor || null; looking = looking === here.id ? null : here.id;
+      if (looking) { selected = null; play('pick'); }
+    } else { selected = null; looking = null; }
+    remark();
+    if (selected) say('choose', 'Gold marks are where it may go. A red ring means it takes. You may aim into the mist.');
+  }
+
+  async function order(piece, x, y) {
+    if (mode === 'net') {
+      busy = true;
+      const out = await api({ action: 'move', code: net.code, token: net.token, pieceId: piece.id, x, y });
+      busy = false;
+      if (out.error) { play('no'); toast(out.error); return; }
+      net.version = out.version; view = out.view; selected = view.extraFor || null; looking = null;
+      if (see().took) tally.took += 1;
+      if (out.note) toast(out.note);
+      if (view.over) finish();
+      return;
+    }
+    const out = submitMove(game, game.turn, piece.id, x, y);
+    looking = null;
+    if (!out.ok) {
+      play('no'); toast('There is no way through there.');
+      see(false, true);
+      return;
+    }
+    selected = game.extraFor || null;
+    if (out.short) toast('Something in the mist stopped it short.');
+    if (out.result.took) tally.took += 1;
+    see();
+    nextTurn();
+  }
+
+  $('endTurn').addEventListener('click', async () => {
+    if (!myTurn() || busy) return;
+    selected = null; looking = null;
+    if (mode === 'net') {
+      busy = true;
+      const out = await api({ action: 'end', code: net.code, token: net.token });
+      busy = false;
+      if (out.error) return toast(out.error);
+      net.version = out.version; view = out.view;
+      see();
+      if (view.over) finish();
+      return;
+    }
+    endTurn(game);
+    see();
+    nextTurn();
+  });
+
+  /** Local play only: finish, veil, let a Captain move, or hand it to you. */
+  function nextTurn() {
+    if (game.over) return finish();
+    const seat = game.seats[game.turn];
+    if (!fell && !humans().length && game.seats.some((s) => s.kind === 'human')) return falls();
+    if (seat.kind === 'human') {
+      if (humans().length > 1 && veilFor !== seat.i) return raiseVeil(seat);
+      if (game.seats.length > 1 && lastTurn !== `${game.round}/${game.turn}`) {
+        lastTurn = `${game.round}/${game.turn}`;
+        if (game.round > 1) play('turn');
+      }
+      paint();
+      const t = tideOf(game);
+      if (t && t.rounds <= 3) say('tide', 'The edge of the field is going under. Bring in whatever you want to keep.');
+      if (view.seats[view.you]?.shrines === 1) say('shrine', 'You hold a shrine. Hold two and you move twice.');
+      if (danger()) say('danger', 'Your Lord is in reach of something you can see. Lose it and the war is over.');
+      return;
+    }
+    // A Captain nobody can see is not worth waiting for.
+    busy = true;
+    paint();
+    const mineRun = run;
+    setTimeout(() => {
+      if (mineRun !== run || !game || game.over) { busy = false; return; }
+      playCaptain(game, seat.skill || 'captain');
+      busy = false;
+      const did = see();
+      const shown = did.moved || did.took || did.tide;
+      if (did.took && did.took.seat === view.you) board.look(did.took.x, did.took.y);
+      busy = true;
+      setTimeout(() => { if (mineRun === run) { busy = false; nextTurn(); } }, shown ? Math.min(900, board.busy() + 160) : 40);
+    }, 140);
+  }
+  let veilFor = null, lastTurn = '';
+
+  function raiseVeil(seat) {
+    veiled = true;
+    $('veilName').textContent = hostById[seat.hostId].name;
+    $('veil').hidden = false;
+    $('board').classList.add('hid');
+  }
+  $('veilGo').addEventListener('click', () => {
+    veiled = false; veilFor = game.turn;
+    $('veil').hidden = true;
+    $('board').classList.remove('hid');
+    selected = null; looking = null;
+    see(false, true);
+    const lord = view.pieces.find((p) => p.seat === view.you && p.role === 'lord');
+    if (lord) board.look(lord.x, lord.y, false);
+    nextTurn();
+  });
+
+  function finish() {
+    const st = view, w = st.over.winner, mineRun = run;
+    $('see').textContent = 'See the field';
+    if (mode === 'local') { view = viewFor(game, null); }
+    selected = null; looking = null;
+    if (mode === 'local') board.show(view, {});
+    paint();
+    const you = mode === 'net' ? st.you : (game.seats.filter((s) => s.kind === 'human').length === 1 ? game.seats.find((s) => s.kind === 'human').i : null);
+    const won = you !== null && w === you;
+    setTimeout(() => {
+      if (mineRun !== run) return;
+      play(you === null || won ? 'win' : 'lose');
+      const host = w === null ? null : hostById[st.seats[w].hostId];
+      $('overCoin').hidden = !host;
+      if (host) $('overCoin').style.cssText = `${coinStyle(host.id, 'lord')};--host:${host.colour}`;
+      $('overEyebrow').textContent = won ? 'The bridge is yours' : you === null ? 'The bridge is held' : 'Your host is lost to the mist';
+      $('overName').textContent = host ? host.name : 'Nobody';
+      $('overNote').textContent = st.over.reason === 'limit' ? 'The rounds ran out. The ground held decided it.'
+        : w === null ? 'Every host went into the mist and none came out.' : 'The last Lord standing.';
+      $('overTally').textContent = you === null ? `${st.round} rounds.` : `${st.round} rounds. ${tally.took} taken, ${tally.lost} lost.`;
+      if (won && mode === 'local') {
+        const all = keep.get('won', {});
+        all[hostById[game.seats[you].hostId].id] = (all[game.seats[you].hostId] || 0) + 1;
+        keep.set('won', all);
+      }
+      $('again').hidden = mode === 'net';
+      $('over').hidden = false;
+      $(mode === 'net' ? 'back' : 'again').focus({ preventScroll: true });
+      if (mode === 'net') stopPolling();
+    }, Math.min(1400, board.busy() + 500));
+  }
+  /** My host is gone but the war is not. Say so, and let me choose to watch. */
+  function falls() {
+    fell = true;
+    paint();
+    const mineRun = run, me = game.seats.find((s) => s.kind === 'human'), host = hostById[me.hostId];
+    setTimeout(() => {
+      if (mineRun !== run) return;
+      play('lose');
+      $('overCoin').hidden = false;
+      $('overCoin').style.cssText = `${coinStyle(host.id, 'lord')};--host:${host.colour}`;
+      $('overEyebrow').textContent = 'Your host is lost to the mist';
+      $('overName').textContent = 'Your Lord has fallen';
+      $('overNote').textContent = 'The others are still fighting for the bridge.';
+      $('overTally').textContent = `Round ${game.round}. ${tally.took} taken, ${tally.lost} lost.`;
+      $('see').textContent = 'Watch the rest';
+      $('again').hidden = false; $('over').hidden = false;
+      $('again').focus({ preventScroll: true });
+    }, Math.min(1400, board.busy() + 500));
+  }
+  $('again').addEventListener('click', () => {
+    const seats = game.seats.map((s) => ({ hostId: s.hostId, kind: s.kind, skill: s.skill, name: s.name }));
+    beginLocal(seats, Math.floor(Math.random() * 1e9));
+  });
+  $('see').addEventListener('click', () => {
+    $('over').hidden = true;
+    if ($('see').textContent !== 'See the field') { $('see').textContent = 'See the field'; nextTurn(); }
+  });
+  $('back').addEventListener('click', home);
+  $('leave').addEventListener('click', home);
+
+  // ── the words round the board ─────────────────────────────────────────────
+  function paint() {
+    if (!view) return;
+    const seat = view.seats[view.turn], host = hostById[seat.hostId], yours = myTurn();
+    $('banner').style.setProperty('--host', host.colour);
+    $('banner').classList.toggle('yours', yours);
+    $('bannerCoin').style.cssText = `${coinStyle(host.id, 'lord')};--host:${host.colour}`;
+    const me = view.you === null || view.you === undefined ? null : view.seats[view.you];
+    $('bannerName').textContent = view.over ? 'The war is over' : yours ? 'Your move' : host.name;
+    $('bannerNote').textContent = view.over ? ''
+      : yours ? (view.extraFor ? 'The Nightmare may ride again, or you may end your turn.'
+        : danger() ? 'Your Lord is in reach.' : seat.movesLeft === 2 ? 'Two shrines are yours, so you move twice.' : host.name)
+      : !me && mode === 'local' && game.seats.some((s) => s.kind === 'human') ? 'Your host has fallen. The others fight on.'
+      : seat.kind === 'captain' ? 'Moving in the mist.' : 'Waiting on another player.';
+    const t = tideOf(view);
+    $('bannerStats').innerHTML = [
+      `<span>Round <b>${view.round}</b></span>`,
+      t ? `<span class="${t.rounds <= 3 ? 'hot' : ''}">Mist in <b>${Math.max(0, t.rounds)}</b></span>` : view.tide ? '<span class="hot">Last ground</span>' : '',
+      me ? `<span class="${me.shrines >= 2 ? 'lit' : ''}">Shrines <b>${me.shrines}</b></span>` : '',
+      mode === 'net' && net ? `<span>Code <b>${net.code}</b></span>` : '',
+    ].join('');
+    $('endTurn').hidden = !yours;
+    $('roster').innerHTML = `<h3>The banners</h3><ul class="mw-rost">${view.seats.map((s) => {
+      const h = hostById[s.hostId], you = s.i === view.you;
+      return `<li class="${s.alive ? '' : 'out'} ${s.i === view.turn && !view.over ? 'now' : ''}" style="--host:${h.colour}">
+        <span class="mw-coin" style="${coinStyle(h.id, 'lord')}"></span><span>${h.short}</span>
+        <span class="k">${you ? 'You' : s.kind === 'captain' ? 'Captain' : 'Player'}</span><b>${s.alive ? s.standing : 'out'}</b></li>`;
+    }).join('')}</ul>`;
+    paintSelection();
+    $('log').innerHTML = (view.log || []).slice(0, 14).map((l) => `<li><span>${l.round}</span>${l.line}</li>`).join('') || '<li class="mw-dim">Nothing yet.</li>';
+  }
+
+  const TRAIT = {
+    hidden: 'Unseen until you stand beside her', tough: 'No Levy can take it', double: 'Moves twice',
+    trample: 'Woods do not slow it', martyr: 'Whoever takes her dies too',
+  };
+  function paintSelection() {
+    const p = view.pieces.find((q) => q.id === (selected || looking)), box = $('sel');
+    if (!p) {
+      const at = view.pieces.filter((q) => q.seat === view.you);
+      box.innerHTML = at.length
+        ? `<h3>Your host</h3><div class="mw-bar">${at.map((q) => `<button type="button" class="mw-coin" data-go="${q.id}" title="${rankName(view.seats[q.seat], q)}" aria-label="Choose the ${rankName(view.seats[q.seat], q)}" style="${coinStyle(view.seats[q.seat].hostId, q.role)};--host:${hostById[view.seats[q.seat].hostId].colour}"></button>`).join('')}</div>`
+        : '<h3>The field</h3><p class="mw-dim">Touch any coin to see what it is and where it can reach.</p>';
+      return;
+    }
+    const seat = view.seats[p.seat], h = hostById[seat.hostId], def = p.role === 'unique' ? h.unique : ROLES[p.role];
+    const foe = p.seat !== view.you && view.you !== null;
+    box.innerHTML = `<div class="mw-card" style="--host:${h.colour}">
+      <span class="mw-coin big" style="${coinStyle(h.id, p.role)}"></span>
+      <div><h3>${h.short}${foe ? ', an enemy' : ''}</h3><strong>${rankName(seat, p)}</strong>
+      <p>${def.note}</p>${(p.traits || []).map((t) => `<em>${TRAIT[t] || t}</em>`).join('')}
+      <p class="mw-dim">Sees ${p.sight} paces in clear ground.${foe ? ' Red crosses show where it could go next.' : ''}</p></div></div>`;
+  }
+  $('sel').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (!b || !view) return;
+    const p = view.pieces.find((q) => q.id === +b.dataset.go);
+    if (!p) return;
+    board.look(p.x, p.y);
+    if (myTurn() && !busy && (!view.extraFor || view.extraFor === p.id)) { selected = p.id; looking = null; play('pick'); remark(); }
+  });
+
+  let toastT = 0;
+  function toast(text) {
+    const el = $('toast');
+    el.textContent = text; el.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+  /** A word of advice, given once and never again. */
+  let tipT = 0;
+  function say(key, text) {
+    const told = keep.get('told', {});
+    if (told[key]) return;
+    told[key] = 1; keep.set('told', told);
+    $('tip').textContent = text; $('tip').hidden = false;
+    clearTimeout(tipT); tipT = setTimeout(() => { $('tip').hidden = true; }, 14000);
+  }
+
+  $('zoom').addEventListener('click', () => {
+    board.zoom();
+    const lord = view && view.pieces.find((p) => p.seat === view.you && p.role === 'lord');
+    if (lord) board.look(lord.x, lord.y, false);
+  });
+  const paintSound = () => $('sound').setAttribute('aria-pressed', String(soundOn()));
+  $('sound').addEventListener('click', () => { setSound(!soundOn()); paintSound(); if (soundOn()) play('pick'); });
+  paintSound();
 
   // ── across phones ─────────────────────────────────────────────────────────
   const warn = (msg) => { const el = $('netWarn'); el.textContent = msg; el.hidden = !msg; };
-
   async function api(body) {
-    const res = await fetch('/api/mist-war/', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return res.json();
+    try {
+      const res = await fetch('/api/mist-war/', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      return await res.json();
+    } catch { return { error: 'The war could not be reached. Try again in a moment.' }; }
   }
 
   $('open').addEventListener('click', async () => {
@@ -304,73 +733,56 @@ const skills = [
     const out = await api({ action: 'create', seats });
     $('open').disabled = false;
     if (out.error) return warn(out.error);
-    net = { code: out.code, token: out.token, seat: out.seat, version: 0 };
-    showLobby();
-    startPolling();
+    enlist(out);
   });
-
   $('joinGo').addEventListener('click', async () => {
     const code = $('joinCode').value.trim().toUpperCase();
     if (!code) return warn('A code first.');
     warn('');
     const out = await api({ action: 'join', code });
     if (out.error) return warn(out.error);
-    net = { code: out.code, token: out.token, seat: out.seat, version: 0 };
-    showLobby();
-    startPolling();
+    enlist(out);
   });
-
+  function enlist(out) {
+    net = { code: out.code, token: out.token, seat: out.seat, version: 0 };
+    tally = { took: 0, lost: 0, start: 0 };
+    $('lobby').hidden = false;
+    $('lobbyCode').textContent = net.code;
+    startPolling();
+  }
   $('copyLink').addEventListener('click', () => {
-    const link = `${location.origin}${location.pathname}?war=${net.code}`;
-    navigator.clipboard?.writeText(link);
+    navigator.clipboard?.writeText(`${location.origin}${location.pathname}?war=${net.code}`);
     $('copyLink').textContent = 'Copied';
     setTimeout(() => { $('copyLink').textContent = 'Copy the link'; }, 1600);
   });
-
-  function showLobby() {
-    $('lobby').hidden = false;
-    $('lobbyCode').textContent = net.code;
-  }
-
   function paintLobby(info) {
     $('lobbySeats').innerHTML = info.lobby.map((s) => {
       const h = hostById[s.hostId];
       const who = s.kind === 'open' ? 'open' : s.kind === 'captain' ? (s.skill || 'captain') : 'held';
-      const you = s.i === info.you ? ' (you)' : '';
-      return `<li><span class="pip" style="background:${h.colour}"></span>
-        <span>${h.name}${you}</span><span class="st">${who}</span></li>`;
+      return `<li style="--host:${h.colour}"><span class="mw-coin" style="${coinStyle(h.id, 'lord')}"></span><span>${h.name}${s.i === info.you ? ' (you)' : ''}</span><b>${who}</b></li>`;
     }).join('');
-    $('lobbyNote').textContent = info.started
-      ? 'Every banner is held. The war has begun.'
-      : 'Waiting for the banners to be taken.';
+    $('lobbyNote').textContent = info.started ? 'Every banner is held. The war has begun.' : 'Waiting for the banners to be taken.';
   }
-
   function startPolling() {
     stopPolling();
     const tick = async () => {
-      if (!net) return;
+      if (!net || busy || document.hidden) return;
       let info;
       try {
         const res = await fetch(`/api/mist-war/?code=${net.code}&token=${net.token}`, { cache: 'no-store' });
         info = await res.json();
       } catch { return; }
+      if (!net || busy) return;
       if (info.error) return warn(info.error);
       if (!info.started) { paintLobby(info); return; }
-
-      if (mode !== 'net') {
-        mode = 'net';
-        $('setup').hidden = true;
-        $('war').hidden = false;
-        $('over').hidden = true;
-      }
-      if (info.version !== net.version || !view) {
-        net.version = info.version;
-        view = info.view;
-        viewSeat = info.you;
-        if (!board.children.length || board.children.length !== view.size * view.size) buildBoard(view.size);
-        if (selected && !view.pieces.some((p) => p.id === selected)) selected = null;
-        render();
-        if (view.over) showOver();
+      const first = mode !== 'net';
+      if (first) { mode = 'net'; run += 1; selected = null; looking = null; toWar(); }
+      if (first || info.version !== net.version) {
+        const was = view && !first ? view.turn : -1;
+        net.version = info.version; view = info.view;
+        see(first);
+        if (!first && view.turn === view.you && was !== view.you) play('turn', 0.5);
+        if (view.over) finish();
       }
     };
     tick();
@@ -380,462 +792,188 @@ const skills = [
 
   // A link with ?war=CODE walks straight into the joining step.
   const fromLink = new URLSearchParams(location.search).get('war');
-  if (fromLink) { $('joinCode').value = fromLink.toUpperCase(); $('lobby').hidden = true; }
-
-  // ── the board ─────────────────────────────────────────────────────────────
-  function buildBoard(n) {
-    board.style.setProperty('--n', n);
-    board.innerHTML = '';
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'tile';
-        b.dataset.x = x; b.dataset.y = y;
-        board.appendChild(b);
-      }
-    }
+  if (fromLink) {
+    $('joinCode').value = fromLink.toUpperCase();
+    $('apart').open = true;
+    $('apart').scrollIntoView({ block: 'center' });
   }
-
-  const humanSeats = () => game.seats.filter((s) => s.kind === 'human' && s.alive);
-
-  /** Whose eyes we are looking through. Null means nobody is hiding anything. */
-  function whoSees() {
-    if (mode === 'net') return view ? view.you : null;
-    if (game.over) return null;
-    const cur = game.seats[game.turn];
-    if (cur && cur.kind === 'human') return cur.i;
-    const humans = humanSeats();
-    if (!humans.length) return null;
-    return viewSeat !== null && game.seats[viewSeat] && game.seats[viewSeat].alive
-      ? viewSeat : humans[0].i;
-  }
-
-  /** The fog, worked out locally or taken from the server. */
-  function fogOf(st) {
-    if (mode === 'net') return { lit: view.lit, known: view.known, shown: view.pieces };
-    viewSeat = whoSees();
-    if (viewSeat === null) {
-      const all = new Uint8Array(st.size * st.size).fill(1);
-      return { lit: all, known: all, shown: st.pieces.filter((p) => p.alive) };
-    }
-    const lit = visibleTo(st, viewSeat);
-    return { lit, known: st.seats[viewSeat].seen, shown: piecesVisibleTo(st, viewSeat, lit) };
-  }
-
-  function render() {
-    const st = S();
-    if (!st) return;
-    const { lit, known, shown } = fogOf(st);
-    const byTile = new Map(shown.map((p) => [idx(st.size, p.x, p.y), p]));
-
-    const sel = selected ? shown.find((p) => p.id === selected) : null;
-    const mine = sel && sel.seat === (mode === 'net' ? view.you : viewSeat);
-    const moves = mine ? legalMoves(st, sel) : [];
-    const moveSet = new Map(moves.map((m) => [idx(st.size, m.x, m.y), m]));
-
-    let i = 0;
-    for (let y = 0; y < st.size; y++) {
-      for (let x = 0; x < st.size; x++) {
-        const k = idx(st.size, x, y);
-        const el = board.children[i++];
-        if (!el) continue;
-        const canSee = !!lit[k];
-        const seen = !!known[k];
-        const ground = st.terrain[k];
-        const piece = canSee ? byTile.get(k) : null;
-
-        el.className = 'tile'
-          + (seen ? ` g-${ground}` : ' g-dark')
-          + (canSee ? ' lit' : seen ? ' memory' : '')
-          + (piece ? ' has' : '')
-          + (sel && piece && sel.id === piece.id ? ' sel' : '')
-          + (moveSet.has(k) ? (moveSet.get(k).takes ? ' hit' : ' go') : '');
-
-        if (piece) {
-          const host = hostById[st.seats[piece.seat].hostId];
-          el.innerHTML = `<span class="pc" style="--host:${host.colour}">${piece.glyph}</span>`;
-          el.setAttribute('aria-label',
-            `${x + 1},${y + 1}. ${host.short} ${rankName(st.seats[piece.seat], piece)}.`);
-        } else {
-          el.innerHTML = seen ? `<span class="gr">${TERRAIN[ground].glyph}</span>` : '';
-          el.setAttribute('aria-label',
-            seen ? `${x + 1},${y + 1}. ${TERRAIN[ground].name}.` : `${x + 1},${y + 1}. Unseen.`);
-        }
-      }
-    }
-    paintBanner(st);
-    paintRoster(st);
-    paintSelection(st, sel);
-    paintLog(st);
-  }
-
-  function paintBanner(st) {
-    const seat = st.seats[st.turn];
-    const host = hostById[seat.hostId];
-    $('bannerPip').style.background = host.colour;
-    $('bannerName').textContent = host.name;
-    const yours = mode === 'net' ? st.turn === view.you : seat.kind === 'human';
-    const shrines = mode === 'net' ? seat.shrines : shrinesHeld(st, seat.i);
-    const standing = mode === 'net' ? seat.standing : livingOf(st, seat.i).length;
-    $('bannerNote').textContent = st.over ? 'The war is over.'
-      : yours ? (st.extraFor ? 'The Nightmare may ride again, or you may stop.'
-                             : `Move ${seat.movesLeft === 2 ? 'twice' : 'once'}.`)
-      : mode === 'net' ? 'Waiting on another banner.' : 'A Captain is thinking.';
-    $('bannerStats').innerHTML = [
-      `<span>Round ${st.round}</span>`,
-      `<span>${standing} standing</span>`,
-      `<span>${shrines} shrine${shrines === 1 ? '' : 's'}</span>`,
-      mode === 'net' ? `<span>Code ${net.code}</span>` : '',
-    ].join('');
-    $('endTurn').hidden = !yours || !!st.over;
-    document.querySelector('.banner').style.setProperty('--host', host.colour);
-  }
-
-  function paintRoster(st) {
-    const rows = st.seats.map((s) => {
-      const host = hostById[s.hostId];
-      const n = mode === 'net' ? s.standing : livingOf(st, s.i).length;
-      const you = mode === 'net' ? s.i === view.you : s.kind === 'human';
-      return `<li class="${s.alive ? '' : 'out'} ${s.i === st.turn ? 'now' : ''}">
-        <span class="pip" style="background:${host.colour}"></span>
-        <span class="rn">${host.short}</span>
-        <span class="rk">${mode === 'net' ? (you ? 'You' : s.kind === 'captain' ? 'Captain' : 'Player')
-                                          : (s.kind === 'human' ? 'Player' : 'Captain')}</span>
-        <span class="rc">${s.alive ? n : 'out'}</span>
-      </li>`;
-    }).join('');
-    $('roster').innerHTML = `<h3>The banners</h3><ul class="rost">${rows}</ul>`;
-  }
-
-  function paintSelection(st, sel) {
-    const box = $('sel');
-    if (!sel) {
-      box.innerHTML = '<h3>Nothing chosen</h3><p class="dim">Touch one of your own pieces to see where it may go.</p>';
-      return;
-    }
-    const seat = st.seats[sel.seat];
-    const host = hostById[seat.hostId];
-    const def = sel.role === 'unique' ? host.unique : ROLES[sel.role];
-    const traits = (sel.traits || []).length
-      ? `<p class="trait">${sel.traits.map((t) => `<span>${t}</span>`).join('')}</p>` : '';
-    box.innerHTML = `<h3 style="color:${host.colour}">${rankName(seat, sel)}</h3>
-      <p class="dim">${def.note}</p>${traits}
-      <p class="dim small">Sees ${sel.sight} ${sel.sight === 1 ? 'pace' : 'paces'} in clear ground.</p>`;
-  }
-
-  function paintLog(st) {
-    $('log').innerHTML = (st.log || []).slice(0, 14)
-      .map((l) => `<li><span>${l.round}</span>${l.line}</li>`).join('')
-      || '<li class="dim">Nothing yet.</li>';
-  }
-
-  // ── taking a turn ─────────────────────────────────────────────────────────
-  board.addEventListener('click', async (e) => {
-    const t = e.target.closest('.tile');
-    const st = S();
-    if (!t || !st || st.over || veiled || thinking) return;
-    const yours = mode === 'net' ? st.turn === view.you : st.seats[st.turn].kind === 'human';
-    if (!yours) return;
-    const x = +t.dataset.x, y = +t.dataset.y;
-    const { shown } = fogOf(st);
-    const sel = selected ? shown.find((p) => p.id === selected) : null;
-
-    if (sel) {
-      const m = legalMoves(st, sel).find((q) => q.x === x && q.y === y);
-      if (m) {
-        if (mode === 'net') {
-          thinking = true;
-          const out = await api({ action: 'move', code: net.code, token: net.token, pieceId: sel.id, x, y });
-          thinking = false;
-          if (out.error) { warn(out.error); return; }
-          net.version = out.version; view = out.view; selected = view.extraFor || null;
-          render();
-          if (out.note) $('bannerNote').textContent = out.note;
-          if (view.over) showOver();
-        } else {
-          applyMove(st, sel.id, x, y);
-          selected = st.extraFor || null;
-          render();
-          afterMove();
-        }
-        return;
-      }
-    }
-    const mineHere = shown.find((p) => p.x === x && p.y === y && p.seat === st.turn);
-    selected = (mineHere && (!st.extraFor || st.extraFor === mineHere.id)) ? mineHere.id : null;
-    render();
-  });
-
-  $('endTurn').addEventListener('click', async () => {
-    const st = S();
-    if (!st || st.over || thinking) return;
-    if (mode === 'net') {
-      thinking = true;
-      const out = await api({ action: 'end', code: net.code, token: net.token });
-      thinking = false;
-      if (out.error) return warn(out.error);
-      net.version = out.version; view = out.view; selected = null;
-      render();
-      if (view.over) showOver();
-      return;
-    }
-    endTurn(st);
-    selected = null;
-    render();
-    afterMove();
-  });
-
-  /** Local play only: finish, veil, or let a Captain think. */
-  function afterMove() {
-    if (game.over) return showOver();
-    const seat = game.seats[game.turn];
-    if (seat.kind === 'human') {
-      if (humanSeats().length > 1 && seat.i !== viewSeat) raiseVeil(seat);
-      else render();
-      return;
-    }
-    runCaptain();
-  }
-
-  function runCaptain() {
-    thinking = true;
-    render();
-    setTimeout(() => {
-      if (!game || game.over) { thinking = false; return showOver(); }
-      const seat = game.seats[game.turn];
-      if (seat.kind === 'human') { thinking = false; return afterMove(); }
-      const move = chooseMove(game, seat.i, seat.skill || 'captain');
-      if (move) applyMove(game, move.piece.id, move.x, move.y);
-      else endTurn(game);
-      thinking = false;
-      render();
-      afterMove();
-    }, 420);
-  }
-
-  function raiseVeil(seat) {
-    veiled = true;
-    $('veilName').textContent = hostById[seat.hostId].name;
-    $('veil').hidden = false;
-    board.classList.add('hidden-board');
-  }
-  $('veilGo').addEventListener('click', () => {
-    veiled = false;
-    $('veil').hidden = true;
-    board.classList.remove('hidden-board');
-    viewSeat = game.turn;
-    selected = null;
-    render();
-  });
-
-  function openTurn() {
-    const seat = game.seats[game.turn];
-    if (seat.kind === 'human') { viewSeat = seat.i; render(); }
-    else { render(); runCaptain(); }
-  }
-
-  function showOver() {
-    const st = S();
-    render();
-    const w = st.over.winner;
-    $('overName').textContent = w === null ? 'Nobody' : hostById[st.seats[w].hostId].name;
-    $('overNote').textContent = st.over.reason === 'limit'
-      ? 'The turns ran out. The ground held decided it.'
-      : w === null ? 'Every host went into the mist and none came out.'
-      : 'The last Lord standing.';
-    $('again').hidden = mode === 'net';
-    $('over').hidden = false;
-    if (mode === 'net') stopPolling();
-  }
-
-  $('again').addEventListener('click', () => {
-    const seats = game.seats.map((s) => ({ hostId: s.hostId, kind: s.kind, skill: s.skill, name: s.name }));
-    $('over').hidden = true;
-    beginLocal(seats, Math.floor(Math.random() * 1e9));
-  });
-  $('back').addEventListener('click', () => {
-    stopPolling();
-    net = null; view = null; mode = 'local';
-    $('over').hidden = true;
-    $('war').hidden = true;
-    $('setup').hidden = false;
-    $('lobby').hidden = true;
-    game = null;
-  });
 </script>
 
-<style>
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 1.25rem 5rem; }
-  h2 { font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase;
-       color: var(--accentLight); margin: 0 0 .6rem; }
-  h3 { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase;
-       color: var(--textDim); margin: 0 0 .5rem; }
-  .dim { color: var(--textDim); }
-  .small { font-size: .82rem; }
+<style is:global>
+  /* Global on purpose. Most of what is on this page is made by its script, and
+     Astro's scoped styles never reach anything a script makes: that is how the
+     board once lost every colour it had. So everything here carries the mw-
+     prefix instead, which keeps it off every other page. */
+  .mw { max-width: 1240px; }
+  .mw [hidden] { display: none !important; }
+  .mw h2 { font-family: 'Cinzel', Georgia, serif; font-weight: 600; font-size: 1.15rem; letter-spacing: .06em; color: var(--textBright); text-align: center; margin: 0 0 1.1rem; }
+  .mw h3 { font-family: 'Cormorant SC', Georgia, serif; font-weight: 500; font-size: .86rem; letter-spacing: .12em; color: var(--textDim); margin: 0 0 .55rem; }
+  .mw button { font: inherit; }
+  .mw button:focus-visible, .mw input:focus-visible, .mw summary:focus-visible { outline: 2px solid #ffd66e; outline-offset: 2px; }
+  .mw-dim { color: var(--textDim); font-size: .92rem; }
+  .mw-lab { display: block; font-family: 'Cormorant SC', Georgia, serif; font-size: .86rem; letter-spacing: .12em; color: var(--textDim); margin: 0 0 .4rem; }
 
-  /* ── setup ── */
-  .setup { border: 1px solid var(--line); background: var(--card); border-radius: 14px;
-           padding: 1.5rem 1.6rem; }
-  .lede { color: var(--text); line-height: 1.7; max-width: 62ch; margin: 0 0 1.4rem; }
-  .hosts { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .7rem;
-           grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
-  .host { border: 1px solid var(--line); border-radius: 11px; padding: .9rem 1rem;
-          background: rgba(0,0,0,.22); opacity: .55; transition: opacity .15s ease, border-color .15s ease; }
-  .host.is-on { opacity: 1; border-color: color-mix(in srgb, var(--host) 55%, transparent); }
-  .host-id { display: flex; gap: .6rem; align-items: center; margin-bottom: .45rem; }
-  .host-pip { width: 12px; height: 12px; border-radius: 3px; background: var(--host); flex: none;
-              box-shadow: 0 0 10px color-mix(in srgb, var(--host) 60%, transparent); }
-  .host-id strong { display: block; color: var(--textBright); font-size: 1rem; }
-  .host-seat { font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--textDim); }
-  .host-blurb { margin: 0 0 .5rem; color: var(--text); font-size: .88rem; line-height: 1.55; }
-  .host-unique { display: flex; gap: .5rem; margin: 0 0 .7rem; color: var(--textDim);
-                 font-size: .82rem; line-height: 1.5; }
-  .host-glyph { color: var(--host); font-size: 1.3rem; line-height: 1; flex: none; }
-  .host-pick { display: flex; flex-wrap: wrap; gap: .3rem; }
-  .host-pick button { all: unset; cursor: pointer; padding: .3rem .6rem; border-radius: 6px;
-                      font-size: .78rem; letter-spacing: .03em; color: var(--textDim);
-                      border: 1px solid var(--line); }
-  .host-pick button:hover { color: var(--textBright); }
-  .host-pick button.on { background: var(--host); color: var(--ink); border-color: var(--host); font-weight: 600; }
+  .mw-coin { display: inline-block; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; background-color: #d9c293; border: 3px solid var(--host, #888); box-shadow: inset 0 0 0 1.5px #1d120a, 0 0 0 1px #1d120a, 0 3px 8px rgba(0,0,0,.55); padding: 0; }
+  .mw-coin.big { width: 5.4rem; height: 5.4rem; border-width: 5px; }
+  .mw-coin.huge { width: 8.5rem; height: 8.5rem; border-width: 7px; margin: 0 auto .8rem; }
 
-  .setup-foot { display: flex; gap: 1.2rem; align-items: flex-end; flex-wrap: wrap; }
-  .seedbox { display: grid; gap: .25rem; }
-  .seedbox span { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--textDim); }
-  .seedbox input { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 7px;
-                   color: var(--textBright); padding: .45rem .6rem; font: inherit; width: 12rem; }
-  .seedbox small { color: var(--textDim); font-size: .76rem; max-width: 34ch; }
-  .go { all: unset; cursor: pointer; background: var(--accent); color: #05080b; font-weight: 700;
-        letter-spacing: .06em; text-transform: uppercase; font-size: .85rem;
-        padding: .6rem 1.4rem; border-radius: 8px; }
-  .go:hover { filter: brightness(1.12); }
-  .ghost { all: unset; cursor: pointer; border: 1px solid var(--line); color: var(--text);
-           padding: .45rem 1rem; border-radius: 8px; font-size: .82rem; }
-  .ghost:hover { color: var(--textBright); border-color: var(--accent); }
-  .warn { color: #d08; margin: .8rem 0 0; font-size: .86rem; }
+  .mw-go { appearance: none; cursor: pointer; border: 0; min-height: 3rem; padding: .55rem 1.9rem; border-radius: 3px; background: #d9c293; color: #1d120a; font-family: 'Cinzel', Georgia, serif !important; font-weight: 700 !important; letter-spacing: .06em; transition: background-color .15s ease; }
+  .mw-go:hover { background: #f0dcae; }
+  .mw-go:disabled { opacity: .5; cursor: wait; }
+  .mw-ghost { appearance: none; cursor: pointer; background: transparent; border: 1px solid rgba(197,206,213,.3); color: var(--textBright); min-height: 2.75rem; padding: .4rem 1.1rem; border-radius: 3px; }
+  .mw-ghost:hover { border-color: #d9c293; }
+  .mw-warn { color: #ff9b8a; margin: .8rem 0 0; }
 
-  .apart { margin-top: 1.6rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
-  .apart-row { display: flex; gap: .8rem; align-items: flex-end; flex-wrap: wrap; }
-  .or { color: var(--textDim); font-size: .8rem; padding-bottom: .55rem; }
-  .codebox { display: grid; gap: .25rem; }
-  .codebox span { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--textDim); }
-  .codebox input { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 7px;
-                   color: var(--textBright); padding: .45rem .6rem; font: inherit; width: 7rem;
-                   text-transform: uppercase; letter-spacing: .3em; }
-  .lobby { margin-top: 1.2rem; border: 1px solid var(--line); border-radius: 11px;
-           padding: 1rem 1.1rem; background: rgba(0,0,0,.24); }
-  .lobby-eyebrow { margin: 0 0 .2rem; font-size: .76rem; letter-spacing: .14em;
-                   text-transform: uppercase; color: var(--textDim); }
-  .lobby-code { display: inline-block; font-size: 2rem; letter-spacing: .34em;
-                color: var(--accentLight); margin-right: .8rem; }
-  .lobby-seats { list-style: none; margin: .9rem 0 .6rem; padding: 0; display: grid; gap: .3rem; }
-  .lobby-seats li { display: flex; gap: .55rem; align-items: center; font-size: .86rem; color: var(--text); }
-  .lobby-seats .pip { width: 10px; height: 10px; border-radius: 3px; }
-  .lobby-seats .st { margin-left: auto; font-size: .76rem; color: var(--textDim);
-                     letter-spacing: .06em; text-transform: uppercase; }
-  .net-note { color: var(--accentLight); font-size: .82rem; margin: .4rem 0 0; }
+  /* ── choosing ── */
+  .mw-setup { max-width: 50rem; margin: 0 auto; }
+  .mw-pickrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; }
+  .mw-pick { appearance: none; cursor: pointer; background: none; border: 0; color: var(--textDim); display: grid; justify-items: center; gap: .45rem; padding: .6rem .2rem; border-radius: 6px; opacity: .62; transition: opacity .2s ease; }
+  .mw-pick:hover { opacity: .9; }
+  .mw-pick.on { opacity: 1; color: var(--textBright); }
+  .mw-pick.on .mw-coin { box-shadow: inset 0 0 0 1.5px #1d120a, 0 0 0 3px #0c1116, 0 0 0 5px #ffd66e, 0 8px 20px rgba(0,0,0,.6); }
+  .mw-pick strong { font-weight: 600; font-size: 1rem; }
+  .mw-won { font-size: .82rem; color: #d9c293; min-height: 1.2em; line-height: 1.2; }
+  .mw-about { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 1.1rem 0; margin: .3rem 0 1.4rem; display: grid; gap: .6rem; line-height: 1.6; }
+  .mw-name strong { color: var(--textBright); font-size: 1.2rem; margin-right: .7rem; }
+  .mw-name span { color: var(--textDim); font-style: italic; }
+  .mw-uniq { display: flex; gap: .8rem; align-items: center; }
+  .mw-uniq strong { color: var(--textBright); }
+  .mw-uniq em { color: var(--textDim); }
+  .mw-against { display: flex; gap: 1.4rem; align-items: flex-end; justify-content: center; flex-wrap: wrap; }
+  .mw-setup > .mw-dim { text-align: center; margin: .9rem 0 2.2rem; }
+  .mw-seg { display: flex; border: 1px solid rgba(197,206,213,.3); border-radius: 3px; overflow: hidden; }
+  .mw-seg button { appearance: none; cursor: pointer; background: transparent; color: var(--text); border: 0; border-left: 1px solid rgba(197,206,213,.18); min-width: 2.9rem; min-height: 2.9rem; padding: 0 .95rem; }
+  .mw-seg button:first-child { border-left: 0; }
+  .mw-seg button.on { background: rgba(217,194,147,.2); color: #f0dcae; }
+  .mw-more { border-top: 1px solid var(--line); }
+  .mw-more summary { cursor: pointer; padding: .95rem 0; color: var(--textBright); }
+  .mw-more[open] { padding-bottom: 1.6rem; }
+  .mw-lede { max-width: 62ch; margin: 0 0 1.1rem; }
+  .mw-hosts { list-style: none; display: grid; gap: .5rem; margin: 0 0 1.2rem; }
+  .mw-hosts .host { display: grid; grid-template-columns: auto minmax(8rem, 1fr) auto; gap: .8rem; align-items: center; opacity: .6; }
+  .mw-hosts .host.is-on { opacity: 1; }
+  .mw-hosts strong { font-weight: 500; color: var(--textBright); }
+  .mw-kinds { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .mw-kinds button { appearance: none; cursor: pointer; background: transparent; border: 1px solid rgba(197,206,213,.22); color: var(--textDim); border-radius: 3px; min-height: 2.5rem; padding: 0 .7rem; font-size: .92rem; }
+  .mw-kinds button.on { background: var(--host); border-color: var(--host); color: var(--ink); }
+  .mw-foot { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+  .mw-foot.center { justify-content: center; }
+  .mw-box { display: grid; gap: .3rem; }
+  .mw-box input { background: rgba(0,0,0,.35); border: 1px solid rgba(197,206,213,.3); border-radius: 3px; color: var(--textBright); min-height: 2.9rem; padding: 0 .8rem; font: inherit; width: 12rem; }
+  .mw-box input.code { width: 8rem; text-transform: uppercase; letter-spacing: .22em; }
+  .mw-box small { color: var(--textDim); max-width: 36ch; line-height: 1.4; }
+  .mw-lobby { margin-top: 1.3rem; padding: 1.1rem 1.2rem; background: rgba(0,0,0,.28); border-radius: 4px; }
+  .mw-code { font-size: 2.1rem; letter-spacing: .3em; color: #f0dcae; margin-right: 1rem; }
+  .mw-lobby ul { list-style: none; display: grid; gap: .5rem; margin: 1rem 0 .7rem; }
+  .mw-lobby li, .mw-rost li { display: flex; gap: .7rem; align-items: center; }
+  .mw-lobby li b { margin-left: auto; font-weight: 400; color: var(--textDim); }
 
-  /* ── banner ── */
-  .banner { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
-            border: 1px solid var(--line); border-left: 3px solid var(--host, var(--accent));
-            background: var(--card); border-radius: 11px; padding: .7rem 1rem; margin-bottom: 1rem; }
-  .banner-pip { width: 14px; height: 14px; border-radius: 4px; flex: none; }
-  .banner-who { flex: 1 1 14rem; min-width: 0; }
-  .banner-who strong { display: block; color: var(--textBright); }
-  .banner-who span { font-size: .82rem; color: var(--textDim); }
-  .banner-stats { display: flex; gap: .9rem; font-size: .8rem; color: var(--textDim); }
+  /* ── at war the page gets out of the way ── */
+  .mw-at-war .hero { display: none; }
+  .mw-at-war .mw { padding-top: 4.6rem; padding-bottom: 3rem; }
+  .mw-hud { display: flex; align-items: center; gap: .8rem; padding: 0 0 .75rem; min-height: 3.7rem; }
+  .mw-hud > .mw-coin { width: 3rem; height: 3rem; }
+  .mw-who { flex: 1 1 12rem; min-width: 0; line-height: 1.25; }
+  .mw-who strong { display: block; color: var(--textBright); font-size: 1.2rem; }
+  .mw-hud.yours .mw-who strong { color: #ffd66e; }
+  .mw-who span { color: var(--textDim); font-size: .95rem; }
+  .mw-chips { display: flex; gap: 1.1rem; color: var(--textDim); font-size: .95rem; white-space: nowrap; }
+  .mw-chips b { color: var(--textBright); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mw-chips .hot, .mw-chips .hot b { color: #9fdcf2; }
+  .mw-chips .lit, .mw-chips .lit b { color: #c9a8ff; }
+  .mw-tools { display: flex; gap: .4rem; align-items: center; }
+  .mw-tool { appearance: none; cursor: pointer; background: transparent; border: 1px solid rgba(197,206,213,.3); border-radius: 3px; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; color: var(--textBright); }
+  .mw-tool:hover { border-color: #d9c293; }
+  .mw-tool svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .mw-tool[aria-pressed="false"] { color: var(--textDim); }
+  .mw-tool[aria-pressed="false"] .wave { opacity: 0; }
 
-  /* ── field ── */
-  .field { display: grid; gap: 1.1rem; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; }
-  @media (max-width: 920px) { .field { grid-template-columns: 1fr; } }
+  /* The board can only be as tall as the window, so everything over and beside
+     it is held to the same width rather than drifting off to the edges. */
+  .mw-war { max-width: calc(max(300px, 100vh - 190px) + 1.6rem + 19.5rem); margin: 0 auto; }
+  .mw-field { display: grid; gap: 1.6rem; grid-template-columns: minmax(0, 1fr) 19.5rem; align-items: start; }
+  .mw-boardwrap { position: relative; min-width: 0; }
+  .mw-board { display: grid; justify-items: center; min-height: 12rem; }
+  .mw-board.hid { filter: blur(18px) brightness(.4); pointer-events: none; }
+  .mw-view { position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 3px; box-shadow: 0 0 0 1px #2a1c10, 0 0 0 5px #15100b, 0 0 0 6px rgba(217,194,147,.32), 0 18px 50px rgba(0,0,0,.6); touch-action: pan-x pan-y; background: #0a0d11; }
+  .mw-view::-webkit-scrollbar { display: none; }
+  .mw-plane { position: relative; }
+  .mw-stick { position: sticky; top: 0; left: 0; overflow: hidden; pointer-events: none; }
+  .mw-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .mw-grid { position: absolute; inset: 0; display: grid; }
+  .mw-t { appearance: none; background: transparent; border: 0; padding: 0; margin: 0; cursor: default; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .mw-t.has, .mw-t.go { cursor: pointer; }
+  .mw .mw-t:focus-visible { outline: 3px solid #ffd66e; outline-offset: -3px; }
+  @media (hover: hover) { .mw-t.go:hover { background: radial-gradient(circle, rgba(255,214,110,.4), transparent 70%); } }
 
-  .boardwrap { position: relative; }
-  .board { container-type: inline-size;
-           display: grid; grid-template-columns: repeat(var(--n), 1fr);
-           gap: 2px; background: rgba(0,0,0,.5); padding: 2px; border-radius: 10px;
-           border: 1px solid var(--line); aspect-ratio: 1; }
-  .board.hidden-board { filter: blur(14px) saturate(.3); pointer-events: none; }
+  .mw-toast { position: absolute; left: 50%; top: .9rem; transform: translateX(-50%); z-index: 3; max-width: 92%; background: rgba(12,17,22,.94); color: var(--textBright); border: 1px solid rgba(217,194,147,.45); border-radius: 3px; padding: .45rem 1rem; line-height: 1.35; text-align: center; pointer-events: none; }
+  .mw-veil { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; text-align: center; gap: .35rem; padding: 1.2rem; background: radial-gradient(circle at 50% 40%, rgba(12,17,22,.9), rgba(6,9,12,.97)); animation: mw-in .5s ease; }
+  @keyframes mw-in { from { opacity: 0; } }
+  .mw-veil strong { font-family: 'Cinzel', Georgia, serif; font-size: 1.7rem; line-height: 1.2; color: var(--textBright); }
+  .mw-veil p { max-width: 32ch; margin-bottom: .6rem; }
+  .mw-tally { color: var(--textDim); }
 
-  .tile { all: unset; position: relative; display: grid; place-items: center;
-          aspect-ratio: 1; cursor: default; border-radius: 2px;
-          font-size: clamp(11px, 3.4cqw, 34px); line-height: 1; }
-  /* The ground has to be told apart at a glance on a dark page, so each kind
-     is a different hue as well as a different weight, not five near-blacks. */
-  .g-dark { background: #04060a; }
-  .g-open { background: #202830; }
-  .g-wood { background: #1b3a26; }
-  .g-crag { background: #4a4f57; }
-  .g-mistwell { background: #2b3f52; }
-  .g-shrine { background: #42356e; }
-  .memory { filter: brightness(.45) saturate(.45); }
-  .lit { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
-  .tile.go { cursor: pointer; box-shadow: inset 0 0 0 3px rgba(190,230,255,.6); }
-  .tile.hit { cursor: pointer; box-shadow: inset 0 0 0 3px rgba(226,74,74,.95); }
-  .tile.sel { box-shadow: inset 0 0 0 3px var(--accentLight); }
-  .tile.has { cursor: pointer; }
-  .gr { color: rgba(255,255,255,.28); font-size: .8em; }
-  /* A piece sits on its own disc so it reads against any ground under it. */
-  .pc { color: var(--host); font-size: 1.15em; width: 1.5em; height: 1.5em;
-        display: grid; place-items: center; border-radius: 50%;
-        background: radial-gradient(circle at 42% 34%, rgba(0,0,0,.35), rgba(0,0,0,.78));
-        box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--host) 70%, transparent),
-                    0 2px 6px rgba(0,0,0,.75);
-        text-shadow: 0 1px 2px #000; }
+  .mw-side { display: grid; gap: 1.2rem; min-width: 0; }
+  .mw-panel { border-top: 1px solid var(--line); padding-top: .9rem; }
+  .mw-sel { min-height: 9.5rem; }
+  .mw-tip { background: rgba(217,194,147,.13); border-radius: 3px; padding: .7rem .9rem; color: #f0dcae; line-height: 1.45; }
+  .mw-card { display: flex; gap: .95rem; line-height: 1.45; }
+  .mw-card h3 { margin: 0; }
+  .mw-card strong { color: var(--textBright); font-size: 1.25rem; }
+  .mw-card p { margin: .25rem 0; }
+  .mw-card em { display: block; color: #f0dcae; }
+  .mw-bar { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .mw-bar .mw-coin { width: 3rem; height: 3rem; cursor: pointer; }
+  .mw-bar .mw-coin:hover { box-shadow: inset 0 0 0 1.5px #1d120a, 0 0 0 2px #ffd66e; }
+  .mw-rost { list-style: none; display: grid; gap: .5rem; }
+  .mw-rost .mw-coin { width: 2.1rem; height: 2.1rem; border-width: 2.5px; }
+  .mw-rost .k { margin-left: auto; color: var(--textDim); font-size: .92rem; }
+  .mw-rost b { min-width: 2rem; text-align: right; font-weight: 600; color: var(--textBright); font-variant-numeric: tabular-nums; }
+  .mw-rost li.now span:nth-child(2) { color: #ffd66e; }
+  .mw-rost li.out { opacity: .4; }
+  .mw-rost li.out span:nth-child(2) { text-decoration: line-through; }
+  .mw-log { list-style: none; display: grid; gap: .3rem; max-height: 12rem; overflow: auto; line-height: 1.4; font-size: .95rem; }
+  .mw-log li span { display: inline-block; min-width: 1.9rem; color: var(--textDim); font-variant-numeric: tabular-nums; }
 
-  /* ── veil and result ── */
-  .veil, .over { position: absolute; inset: 0; display: grid; place-content: center;
-                 text-align: center; gap: .5rem; padding: 2rem;
-                 background: rgba(5,8,11,.92); border-radius: 10px; z-index: 3; }
-  /* A class that sets display beats the hidden attribute, and these two sit
-     over the board, so without this the result panel covers the game. */
-  .veil[hidden], .over[hidden] { display: none; }
-  .veil-eyebrow, .over-eyebrow { margin: 0; font-size: .76rem; letter-spacing: .18em;
-                                 text-transform: uppercase; color: var(--textDim); }
-  .veil strong, .over strong { font-size: 1.6rem; color: var(--textBright); }
-  .veil-note { color: var(--textDim); max-width: 28ch; margin: 0 auto 1rem; }
-  .over p { color: var(--textDim); margin: 0 0 1rem; }
-  .over-btns { display: flex; gap: .6rem; justify-content: center; }
+  .mw-rules { max-width: 50rem; margin: 2rem auto 0; }
+  .mw-rulesbody { display: grid; gap: 1rem; }
+  .mw-rulesbody strong { color: var(--textBright); }
+  .mw-ground { list-style: none; display: grid; gap: .7rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  .mw-ground li { display: flex; gap: .9rem; align-items: center; line-height: 1.5; }
+  .mw-sw, .mw-rank { flex: none; width: 3rem; height: 3rem; border-radius: 3px; background-color: #cdb68c; background-image: url(/images/mist-war/marks.webp); background-size: 800% 100%; box-shadow: 0 0 0 1px #2a1c10; }
+  .mw-sw.s-open { background-image: none; } .mw-sw.s-wood { background-color: #93a06f; background-position: 0 0; }
+  .mw-sw.s-crag { background-color: #a99a80; background-position: calc(3 / 7 * 100%) 0; } .mw-sw.s-shrine { background-color: #a68fc0; background-position: calc(6 / 7 * 100%) 0; }
+  .mw-sw.s-mistwell { background-color: #8fa9b2; background-position: 100% 0; } .mw-sw.s-deep { background: radial-gradient(circle at 40% 40%, #2a4b58, #060d12); }
+  .mw-rank { background-color: #3a2a1c; background-image: url(/images/mist-war/ranks.webp); background-size: 700% 100%; border-radius: 50%; }
+  .r-lord { background-position: 0 0; } .r-herald { background-position: calc(1 / 6 * 100%) 0; } .r-warden { background-position: calc(2 / 6 * 100%) 0; }
+  .r-seer { background-position: 50% 0; } .r-outrider { background-position: calc(4 / 6 * 100%) 0; } .r-levy { background-position: calc(5 / 6 * 100%) 0; } .r-unique { background-position: 100% 0; }
 
-  /* ── side ── */
-  .side { display: grid; gap: .8rem; }
-  .panel { border: 1px solid var(--line); background: var(--card); border-radius: 11px; padding: .85rem 1rem; }
-  .panel p { margin: 0 0 .4rem; line-height: 1.55; font-size: .86rem; }
-  .trait { display: flex; gap: .3rem; flex-wrap: wrap; margin: .4rem 0 .5rem; }
-  .trait span { font-size: .7rem; letter-spacing: .09em; text-transform: uppercase;
-                border: 1px solid var(--line); border-radius: 5px; padding: .1rem .4rem; color: var(--accentLight); }
-  .rost { list-style: none; margin: 0; padding: 0; display: grid; gap: .28rem; }
-  .rost li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: .5rem;
-             align-items: center; font-size: .84rem; color: var(--text); }
-  .rost li.out { opacity: .35; text-decoration: line-through; }
-  .rost li.now { color: var(--textBright); font-weight: 600; }
-  .pip { width: 10px; height: 10px; border-radius: 3px; }
-  .rk { font-size: .72rem; color: var(--textDim); letter-spacing: .05em; }
-  .rc { color: var(--textDim); font-variant-numeric: tabular-nums; }
-  .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
-  .legend li { display: grid; grid-template-columns: 1.5rem 1fr; gap: .5rem;
-               font-size: .8rem; color: var(--textDim); line-height: 1.45; }
-  .legend strong { color: var(--text); }
-  .sw { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 4px;
-        color: rgba(255,255,255,.35); font-size: .8rem; }
-  .sw-open { background: #171d23; } .sw-wood { background: #16251b; }
-  .sw-crag { background: #2a2b2e; } .sw-mistwell { background: #1b232b; }
-  .sw-shrine { background: #2a2740; }
-  .log { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem;
-         max-height: 14rem; overflow: auto; }
-  .log li { font-size: .8rem; color: var(--text); line-height: 1.4; }
-  .log li span { display: inline-block; min-width: 1.6rem; color: var(--textDim);
-                 font-variant-numeric: tabular-nums; }
-
-  /* ── rules ── */
-  .rules { margin-top: 1.2rem; border: 1px solid var(--line); background: var(--card);
-           border-radius: 11px; padding: .8rem 1rem; }
-  .rules summary { cursor: pointer; color: var(--accentLight); font-size: .85rem;
-                   letter-spacing: .05em; text-transform: uppercase; }
-  .rules-body { padding-top: .8rem; }
-  .rules-body p { color: var(--text); line-height: 1.7; max-width: 70ch; }
-  .pieces { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .4rem;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  .pieces li { font-size: .85rem; color: var(--textDim); line-height: 1.5; }
-  .pieces strong, .rules-body strong { color: var(--textBright); }
-  .pg { color: var(--accentLight); font-size: 1.1rem; }
+  @media (max-width: 920px) {
+    .mw-war { max-width: none; }
+    .mw-field { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .mw-at-war .mw { padding: 4.2rem .75rem 3rem; }
+    /* Two short rows: whose move it is, then the state of the field. */
+    .mw-hud { flex-wrap: wrap; gap: .5rem .7rem; padding-bottom: .6rem; }
+    .mw-tools { display: contents; }
+    .mw-hud::after { content: ''; order: 3; flex: 1 0 100%; height: 0; margin-top: -.5rem; }
+    .mw-chips { order: 4; flex: 1 1 0; min-width: 0; gap: .8rem; font-size: .88rem; }
+    .mw-tool { order: 5; width: 2.6rem; height: 2.6rem; }
+    #endTurn { order: 2; }
+    .mw-hud > .mw-coin { width: 2.6rem; height: 2.6rem; }
+    .mw-who { flex: 1 1 0; }
+    .mw-who strong { font-size: 1.1rem; }
+    .mw-sel { min-height: 0; border-top: 0; padding-top: 0; }
+  }
+  @media (max-width: 560px) {
+    .mw-pickrow { gap: .1rem; }
+    .mw-pick .mw-coin.big { width: 3.6rem; height: 3.6rem; border-width: 4px; }
+    .mw-pick strong { font-size: .95rem; }
+    .mw-against { flex-direction: column; align-items: stretch; gap: 1rem; }
+    .mw-seg button { flex: 1; padding: 0 .4rem; }
+    .mw-hosts .host { grid-template-columns: auto 1fr; }
+    .mw-kinds { grid-column: 1 / -1; }
+    .mw-coin.huge { width: 6.5rem; height: 6.5rem; }
+    .mw-veil strong { font-size: 1.35rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mw-veil { animation: none; } }
 </style>

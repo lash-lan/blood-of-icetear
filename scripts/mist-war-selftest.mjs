@@ -10,11 +10,11 @@ import {
   createGame, rollMap, musterHost, rng, idx, cheb, inBounds,
   legalMoves, applyMove, endTurn, visibleTo, piecesVisibleTo,
   movesForSeat, shrinesHeld, livingOf, sightOf, lineClear,
-  viewFor, resolveMove, submitMove, pack, unpack,
+  viewFor, resolveMove, submitMove, pack, unpack, tideOf, ringOf, ghostsOf,
   TERRAIN, ROLES, HOSTS, hostById,
 } from '../src/lib/mist-war.js';
-import { chooseMove, SKILLS } from '../src/lib/mist-war-ai.js';
-import { MUSTER, MAPGEN } from '../src/data/mist-war.js';
+import { chooseMove, playCaptain, SKILLS } from '../src/lib/mist-war-ai.js';
+import { MUSTER, MAPGEN, TIDE } from '../src/data/mist-war.js';
 
 let fails = 0;
 const fail = (m) => { fails += 1; console.log(`  FAIL  ${m}`); };
@@ -70,6 +70,7 @@ for (let seed = 1; seed <= 300; seed++) {
   const drawn = musterHost(HOSTS[seed % 5], rng(seed));
   const levies = drawn.filter((d) => d === 'levy').length;
   ok(levies >= MUSTER.levyFloor, `seed ${seed} drew ${levies} levies`);
+  ok(musterHost(HOSTS[seed % 5], rng(seed), MUSTER.captains.warlord).length >= drawn.length - 2, 'a Warlord was given less');
   const spend = drawn.reduce((n, d) =>
     n + (d === 'unique' ? HOSTS[seed % 5].unique.cost : ROLES[d].cost), 0);
   ok(spend <= MUSTER.budget, `seed ${seed} overspent the budget: ${spend}`);
@@ -221,15 +222,24 @@ for (const n of [2, 3, 5]) {
     const g = createGame(seatsFor(n), seed * 1337 + n);
     let turns = 0;
     while (!g.over && turns < 4000) {
-      const move = chooseMove(g, g.turn, SKILLS[turns % SKILLS.length], rng(seed * 31 + turns));
-      if (!move) { endTurn(g); turns += 1; continue; }
       const before = g.pieces.filter((p) => p.alive).length;
-      const res = applyMove(g, move.piece.id, move.x, move.y);
-      ok(res !== null, `a Captain chose an illegal move on seed ${seed}`);
+      const at = `${g.round}/${g.turn}/${g.seats[g.turn].movesLeft}/${g.extraFor}`;
+      playCaptain(g, SKILLS[turns % SKILLS.length], rng(seed * 31 + turns));
+      ok(g.over || at !== `${g.round}/${g.turn}/${g.seats[g.turn].movesLeft}/${g.extraFor}`,
+         `a Captain took its turn and nothing happened on seed ${seed}`);
       const after = g.pieces.filter((p) => p.alive).length;
       ok(after <= before, 'pieces appeared from nowhere');
+      const tiles = new Set();
+      for (const p of g.pieces) {
+        if (!p.alive) continue;
+        const k = idx(g.size, p.x, p.y);
+        ok(!tiles.has(k), 'two pieces ended up on one tile');
+        ok(TERRAIN[g.terrain[k]].walk, `a piece is standing in ${g.terrain[k]}`);
+        tiles.add(k);
+      }
       turns += 1;
     }
+    ok(g.round <= g.limit + 1, `${n} hosts, seed ${seed}: the war ran to round ${g.round}`);
     ok(g.over, `${n} hosts, seed ${seed}: no result after ${turns} moves`);
     if (g.over && g.over.winner !== null) {
       ok(g.seats[g.over.winner].alive, 'a dead host won');
@@ -270,6 +280,73 @@ section('The Captains play fair');
   } else {
     console.log('  note  this seed left nothing hidden from seat 0, fairness untested here');
   }
+}
+
+// ── the Captains cannot see through the fog ─────────────────────────────────
+section('Nothing leaks through the fog');
+{
+  // The old Captain could smell an enemy on a tile it had never seen, because
+  // it asked the real board what was there. Two boards, the same in every way
+  // but for what is hidden, must get the same answer.
+  for (const skill of SKILLS) {
+    for (let seed = 1; seed <= 25; seed++) {
+      const a = createGame(seatsFor(3), seed * 71), b = createGame(seatsFor(3), seed * 71);
+      const seat = a.turn, vis = visibleTo(b, seat);
+      b.pieces = b.pieces.filter((p) => p.seat === seat || vis[idx(b.size, p.x, p.y)]);
+      const m = chooseMove(a, seat, skill, rng(9)), n = chooseMove(b, seat, skill, rng(9));
+      ok(m && n && m.piece.id === n.piece.id && m.x === n.x && m.y === n.y,
+         `a ${skill} chose differently because of something it could not see, seed ${seed}`);
+    }
+  }
+}
+
+// ── the edge going under ────────────────────────────────────────────────────
+section('The edge going under');
+for (let n = 2; n <= 5; n++) {
+  const g = createGame(seatsFor(n), 640 + n);
+  ok(tideOf(g).ring === 0 && tideOf(g).rounds === TIDE.first[n] - 1, 'the mist does not start where the page says');
+  let warned = 99;
+  while (!g.over && g.tide.ring === 0) {
+    warned = Math.min(warned, g.log.some((l) => l.line.startsWith('The edge of the field')) ? tideOf(g).rounds : 99);
+    endTurn(g);                       // everybody stands still
+  }
+  ok(warned <= 3, 'the edge went with nobody warned');
+  ok(g.round === TIDE.first[n], `the first ring went on round ${g.round}, not ${TIDE.first[n]}`);
+  for (let y = 0; y < g.size; y++) for (let x = 0; x < g.size; x++) {
+    ok((ringOf(g.size, x, y) === 0) === (g.terrain[idx(g.size, x, y)] === 'deep'), 'the wrong ground went under');
+  }
+  ok(!g.pieces.some((p) => p.alive && ringOf(g.size, p.x, p.y) === 0), 'something is still standing in the deep mist');
+  ok(g.seats.every((s) => s.alive), 'a host lost its Lord to the edge of the board');
+}
+
+// ── remembering ─────────────────────────────────────────────────────────────
+section('Remembering');
+{
+  let some = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = createGame(seatsFor(3), seed * 19);
+    for (let i = 0; i < 40 && !g.over; i++) {
+      playCaptain(g, 'captain', rng(seed + i));
+      for (const s of g.seats) {
+        if (!s.alive) continue;
+        const v = viewFor(g, s.i);
+        for (const q of v.ghosts) {
+          some += 1;
+          ok(!v.pieces.some((p) => p.id === q.id), 'a piece was shown and remembered at once');
+          ok(!v.lit[idx(g.size, q.x, q.y)], 'a host remembers somebody on ground it can see is empty');
+          ok(q.seat !== s.i, 'a host remembers its own piece as an enemy');
+        }
+      }
+    }
+  }
+  ok(some > 50, 'nobody ever remembered anybody');
+  // A war begun before the edge closed is still a war.
+  const old = createGame(seatsFor(2), 5);
+  delete old.tide; delete old.first; old.limit = 160;
+  for (const s of old.seats) { delete s.fresh; delete s.ghosts; }
+  const back = unpack(pack(old));
+  for (let i = 0; i < 30; i++) playCaptain(back, 'captain', rng(i));
+  ok(back.round > 5 && viewFor(back, 0).pieces.length > 0, 'a war begun before the change could not be finished');
 }
 
 // ── shrines ─────────────────────────────────────────────────────────────────

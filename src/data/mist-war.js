@@ -39,6 +39,12 @@ export const TERRAIN = {
     walk: true, sight: true,
     note: 'A stone the Fae left standing. Whoever holds it sees further, and whoever holds two marches twice.',
   },
+  // Never rolled. This is what the edge of the board becomes when Akidna stirs.
+  deep: {
+    id: 'deep', name: 'The deep mist', glyph: '',
+    walk: false, sight: false,
+    note: 'Ground Akidna has taken back. Nothing walks in it, and nothing sees through it.',
+  },
 };
 
 export const TERRAIN_IDS = Object.keys(TERRAIN);
@@ -195,6 +201,9 @@ export const hostById = Object.fromEntries(HOSTS.map((h) => [h.id, h]));
 // bodies to put in front of them.
 export const MUSTER = {
   budget: 11,
+  // A Warlord does not only think harder, he turns up with more. It is said
+  // plainly on the page, because a handicap nobody mentions is a cheat.
+  captains: { recruit: 9, captain: 11, warlord: 16 },
   levyFloor: 3,
   // Weights, not probabilities: a Herald turns up about a tenth as often as
   // a Levy, and the host's own piece is rarer still.
@@ -218,6 +227,23 @@ export const MAPGEN = {
   weights: { wood: 0.17, crag: 0.09, mistwell: 0.06 },
 };
 
+// ─── the mist coming in ─────────────────────────────────────────────────────
+// Without this, two careful hosts can circle each other in the fog for ever.
+// Measured before it existed: more than three wars in four between Captains
+// ran out of turns with nobody beaten. So the board closes. Every few rounds
+// Akidna stirs and takes the outermost ring back, always with fair warning.
+//
+//   first  - the round the first ring goes, by number of hosts
+//   every  - rounds between one ring and the next
+//   keep   - paces across the last ground left, which never goes under
+//   last   - rounds left to settle it once the last ring has gone
+export const TIDE = {
+  first: { 2: 13, 3: 14, 4: 15, 5: 15 },
+  every: 4,
+  keep: 2,
+  last: 8,
+};
+
 // ─── the words the log speaks in ────────────────────────────────────────────
 export const LOG_LINES = {
   take: (a, b) => `${a} takes ${b}.`,
@@ -225,6 +251,10 @@ export const LOG_LINES = {
   lost: (h) => `${h} has lost its Lord. The host leaves the field.`,
   shrine: (h, n) => `${h} holds ${n} shrine${n === 1 ? '' : 's'}.`,
   mist: 'The mist closes again.',
+  tide: 'Akidna stirs. The mist takes the edge of the field.',
+  tideWarn: (n) => `The edge of the field is going under in ${n} round${n === 1 ? '' : 's'}.`,
+  driven: (a) => `${a} is carried in ahead of the mist.`,
+  swallowed: (a) => `The mist takes ${a}.`,
   win: (h) => `${h} holds the bridge. The mist belongs to them now.`,
   draw: 'The turns run out. The mist keeps the bridge.',
 };
