@@ -163,10 +163,10 @@ Waist-up portrait of Matron of the Moon, a Human Knight. Standing in a moonlit c
 Waist-up portrait of Norgod Reaver, a Norgods. Dwarf-like in build but colossal in size. Stone-blooded and iron-veined. Standing in a freezing northern cliff above a grey sea. Epic rarity: someone of real standing, better armed and better dressed than most.
 ```
 
-**Oath of the Sacred Order** - `N0.01.BOI.149` - save as `public/images/cards/oath-of-the-sacred-order.webp`
+**Oath of the Endbodhi Order** - `N0.01.BOI.149` - save as `public/images/cards/oath-of-the-endbodhi-order.webp`
 
 ```
-A moment, not a portrait: Oath of the Sacred Order. Every friendly character gains +4 Power. Set in a wild landscape of the world of Icetear, weather closing in. No lettering anywhere in the image. Leave the top fifth and the bottom quarter uncluttered.
+A moment, not a portrait: Oath of the Endbodhi Order. Every friendly character gains +4 Power. Set in a wild landscape of the world of Icetear, weather closing in. No lettering anywhere in the image. Leave the top fifth and the bottom quarter uncluttered.
 ```
 
 **Slayer Captain** - `N0.01.BOI.086` - save as `public/images/cards/slayer-captain.webp`

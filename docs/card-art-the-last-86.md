@@ -533,7 +533,7 @@ Negative prompt: oversaturated detail, hyperdetailed, overrendered, busy texture
 
 ---
 
-## 4. Humanity, the Citadel and the Sacred Order (8)
+## 4. Humanity, the Citadel and the Endbodhi Order (8)
 
 Humanity was given everything and then traded it away in fear, so their civilisation is built on walls and discipline rather than gifts. Grey stone, banked watchfires, repaired kit.
 
@@ -726,9 +726,9 @@ Waist-up portrait of a citadel captain, the human officer enemies have to get th
 Negative prompt: oversaturated detail, hyperdetailed, overrendered, busy texture, sharp detail everywhere, high frequency noise, film grain, speckled, stippled, glitter, sparkles, bokeh dots, floating dust particles, scattered bright dots, chainmail texture on cloth, repeating pattern on skin, mesh over everything, same texture on every material, cluttered background, oversharpened, text, letters, numbers, watermark, signature, border, card frame, nameplate, ui, lowres, blurry face, extra fingers, extra limbs, deformed hands, modern clothing, studio lighting, plain white background
 ```
 
-### Oath of the Sacred Order
+### Oath of the Endbodhi Order
 
-Card `N0.01.BOI.149`, save as `oath-of-the-sacred-order.webp`
+Card `N0.01.BOI.149`, save as `oath-of-the-endbodhi-order.webp`
 
 ```
 Dark fantasy trading card art for Blood of Icetear. Follow every rule below.
@@ -748,7 +748,7 @@ MATERIALS MUST NOT MATCH: cloth is matte and soft with a few large smooth folds 
 NEVER: no text, letters, numbers, signatures, watermarks or borders. No card frame, no interface, no nameplate. Art only, edge to edge. No all-over speckle, stipple, glitter, sparkles, floating dust motes or scattered tiny bright dots. No fine noise laid over the whole image. Not hyper-detailed, not over-rendered, not every surface busy.
 
 SUBJECT:
-A moment, not a portrait. The Oath of the Sacred Order: every friendly fighter is strengthened at once. A ring of knights of the Sacred Order kneeling in the snow with swords driven point-first into the frozen ground and both hands on the hilts, heads bowed, seen from inside the circle and slightly below. A low warm light is rising out of the ground along every blade, climbing the steel and reaching their gauntlets, and the falling snow is going upward near the blades. Beyond the ring, the grey bastion of the order and a hard white southern sky. No lettering anywhere in the image. Leave the top fifth and the bottom quarter uncluttered.
+A moment, not a portrait. The Oath of the Endbodhi Order: every friendly fighter is strengthened at once. A ring of knights of the Endbodhi Order kneeling in the snow with swords driven point-first into the frozen ground and both hands on the hilts, heads bowed, seen from inside the circle and slightly below. A low warm light is rising out of the ground along every blade, climbing the steel and reaching their gauntlets, and the falling snow is going upward near the blades. Beyond the ring, the grey bastion of the order and a hard white southern sky. No lettering anywhere in the image. Leave the top fifth and the bottom quarter uncluttered.
 
 Negative prompt: oversaturated detail, hyperdetailed, overrendered, busy texture, sharp detail everywhere, high frequency noise, film grain, speckled, stippled, glitter, sparkles, bokeh dots, floating dust particles, scattered bright dots, chainmail texture on cloth, repeating pattern on skin, mesh over everything, same texture on every material, cluttered background, oversharpened, text, letters, numbers, watermark, signature, border, card frame, nameplate, ui, lowres, blurry face, extra fingers, extra limbs, deformed hands, modern clothing, studio lighting, plain white background
 ```

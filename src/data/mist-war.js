@@ -175,7 +175,7 @@ export const HOSTS = [
   },
   {
     id: 'order',
-    name: 'The Sacred Order',
+    name: 'The Endbodhi Order',
     short: 'Order',
     colour: '#c2a24d',
     ink: '#1a1405',

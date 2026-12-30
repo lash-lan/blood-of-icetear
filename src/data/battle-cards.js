@@ -72,7 +72,7 @@ export const CARDS = [
   C('crowley', 'Lord Cavendish Crowley', 'The brother who waited', 'Rare',
     'His tone never shifts, whatever is being discussed.'),
   C('glorfarsall', 'Glorfarsall Elysium', 'Sword and light', 'Rare', 'Taught the boys to fight.'),
-  C('vishraa', 'Vishraa', 'Of the Sacred Order', 'Rare', 'Petitions for mercy where nobody else will.'),
+  C('vishraa', 'Vishraa', 'Of the Endbodhi Order', 'Rare', 'Petitions for mercy where nobody else will.'),
   C('galatrel', 'Galatrel', "Hansall's sister", 'Rare', 'Exhausted, terrified, happy.'),
   C('evalon', 'Evalon', 'Mother of Cainan and Abel', 'Rare', 'Folds her arms at kings.'),
 

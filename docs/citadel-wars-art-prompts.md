@@ -103,7 +103,7 @@ Replace `{WHO}` with, for example:
 
 - **Caligular** — a heavy-set warlord in gauntlets, hand resting on a sword
   pommel, mouth curved in approval rather than amusement
-- **General Vishraa** — a haunted officer of a sacred order in white and
+- **General Vishraa** — a haunted officer of the Endbodhi Order in white and
   grey, white fire at his back, the look of a man about to ask for mercy
   for someone else
 - **Shaedra Nyxthorn** — a ranger built like violence, blades already drawn,

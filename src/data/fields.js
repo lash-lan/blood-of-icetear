@@ -65,7 +65,7 @@ export const FIELDS = [
   {
     id: 'frost',
     name: 'The Bastion of Frost',
-    where: 'The Sacred Order, in the north',
+    where: 'The Endbodhi Order, in the north',
     blurb: 'The northern citadel, watching the endless wasteland where the Thirteen Lich Lords fight their own civil war.',
     sky: ['#0d2030', '#123048', '#071018'],
     light: '#9fd8f0',

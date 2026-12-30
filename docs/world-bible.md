@@ -1776,7 +1776,7 @@ the world, and the world is now full.
 | **Oceanus** | under the ocean | **a deep slumber of his own choosing** |
 | **Tulu the Great Dread** | the West Seas | asleep |
 | **Gandr the World Serpent** | the West Seas | imprisonment |
-| **The Great King of the Dead**, the Winter King | the frozen far south, the **Dead Winter** | the Sacred Order's seals. **Hansall struck him down.** The body remained. The soul did not |
+| **The Great King of the Dead**, the Winter King | the frozen far south, the **Dead Winter** | the Endbodhi Order's seals. **Hansall struck him down.** The body remained. The soul did not |
 | **The Thirteen Lich Lords** | the endless northern wasteland | **their own civil war** |
 | **Dracule Strigorra's soul** | a black vessel in the deepest chamber beneath the **Dark Castle** | Carmaline's ritual. **He wakes only if Bloodwing or her descendants give him blood** |
 | **The Baelothic Beast** | inside the earth beneath the Five Mountains | nothing. **It returns every hundred years** |
@@ -1806,7 +1806,7 @@ landmasses, a maddening mist that behaves like an entity keeps every mortal off
 it, and the Mother of Monsters is imprisoned beneath that exact water.**
 
 The mist is leaking out of her. **Which means the only road between your
-continents is sealed by Akidna**, and the Northern Sacred Order spends the Third
+continents is sealed by Akidna**, and the Northern Endbodhi Order spends the Third
 Age holding back what the Garden Queen let through when she stripped the Wall.
 
 ### The South was not conquered
@@ -1836,7 +1836,7 @@ and of **Hyperion's humans**. Tiamatra's, and **Bahamut's prison deep in its
 south-west, where his presence feeds the corruption.** Home of **Camelot** and
 the Penfyres, the **Greyhide Kingdom** and the Great Grey Wall, **Hearthwinter**
 and its Eleven Elven Houses, **Telluse**, the **Great Kingdom of Adornas**, the
-**Kingdom of Lionheart**, the **Kingdom of Serasia**, and the Sacred Order's two
+**Kingdom of Lionheart**, the **Kingdom of Serasia**, and the Endbodhi Order's two
 bastions. The **Three Great Elven Cities** stand here, and **Snoweinter** among
 them. **It dies in the Age of Darkness.**
 
@@ -1884,9 +1884,9 @@ for the infected races. See section 20.
   its fortresses **the 13 Castles**.
 - **The Great Northern Wall of the Fae**, built against a foretold evil,
   **stripped of its garrison by Antharaiel and then abandoned.**
-- **The Bastion of Frost**, the Sacred Order's northern citadel, watching the
+- **The Bastion of Frost**, the Endbodhi Order's northern citadel, watching the
   Lich Lords.
-- The Sacred Order's **southern bastion**, over the Winter King's tomb in the
+- The Endbodhi Order's **southern bastion**, over the Winter King's tomb in the
   **Dead Winter**, where every recruit begins.
 - **Bastions-End**, a watch fortress against the undead in the north.
 
@@ -2849,7 +2849,7 @@ not."* She ordered the withdrawal anyway, and the North noticed: hunters
 disappeared, Fae came back changed, voices began calling travellers from beneath
 frozen lakes, animals were found twisted into shapes nature never intended. **She
 moved an army to save three cities and opened the door to something much older
-than Hadrian Dravus.** The **Northern Sacred Order** became the last real defence.
+than Hadrian Dravus.** The **Northern Endbodhi Order** became the last real defence.
 
 **Baron Garod Khan** then did the rest. He understood that elves expected humans
 to attack walls, so he did not attack walls. He studied their roads, their
@@ -4376,7 +4376,7 @@ admitted he had hidden behind their protection for too long.**
 Then the question nobody had asked. *Why should a swordsman sheath his blade to
 cast? Why should a wizard surrender distance to survive close combat? **Why not
 become both?*** **A slash becomes a fire spell. A parry becomes an arcane barrier.
-A thrust carries lightning.** He joined the **Sacred Order's Training and Research
+A thrust carries lightning.** He joined the **Endbodhi Order's Training and Research
 Consortium** and **was rejected by both sides**: the master wizards called him a
 warrior pretending to understand magic, the veteran knights called him a mage
 playing with swords.
@@ -4692,8 +4692,8 @@ cannot be settled, and no Dark House may ritually brand a former slave.**
 | Order | What it is |
 |---|---|
 | **The Greywall Order** | human only: knights, and the squires, smiths, rangers and others who serve beside them, founded by **Tyberius Greyhide** because human strength was not enough. The Wall, the Thirteen Citadels, the **Black Raids**, and the **Dragon Core**. Earlier drafts call them **the Knight's Vigil** with **13 Castles** |
-| **The Sacred Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium**. **Nalhsal**, the ancient Assassin King of the Eastern Peaks, is one of its founding members, valued for his **intelligence gathering** more than his assassinations |
-| **The Northern Sacred Order** | the last defence after the Fae Wall was stripped |
+| **The Endbodhi Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium**. Its four founders are **Nilrealm**, **Glorfarsall Elysium**, **Tyberiok the Knight Titan** and **Nalhsal**, the ancient Assassin King of the Eastern Peaks, who is valued for his **intelligence gathering** more than his assassinations. Called the Sacred Order until 30 December 2026 |
+| **The Northern Endbodhi Order** | the last defence after the Fae Wall was stripped |
 | **The Legion of Light** | **Arch-Saint Lady Shallon's** army, which drives the corruption out kingdom by kingdom in the Fourth Age |
 | **The Great Order of Light** | the City of Light's own, which the Greywall remnant joins |
 | **The Knight Sisters**, and the **Order of the Night Sisters** | hunters dressed in white and crimson. **Light Councillors**, silver resonance needles, cleansing oils. **To the Greywall Order, monsters were enemies. To the Sisterhood, they were symptoms** |
@@ -4701,7 +4701,7 @@ cannot be settled, and no Dark House may ritually brand a former slave.**
 | **The Order of the Stag** | one **Stag Knight**, one **Knight Errant**, one **Squire**, and **Stag Initiates** trained in case all three die. Founded after the Black Knight rose a third time |
 | **The Sun-Night Inquisitorium** | exists because the Black Sea Cults poison kingdoms from within rather than conquering them, **which is why information is its sharpest weapon** |
 | **The Mage Knights** | Nadring Hemarc's brotherhood, neither wizard nor knight |
-| **The Alliance of the North** | formed late in the Third Age by **Salomei**, **Nalhsal** and **Nadring Hemarc**. Nalhsal also represents the Sacred Order in it. It is not the Sacred Order |
+| **The Alliance of the North** | formed late in the Third Age by **Salomei**, **Nalhsal** and **Nadring Hemarc**. Nalhsal also represents the Endbodhi Order in it. It is not the Endbodhi Order |
 | **The Whisperers** | Floki's network |
 
 ### The enemies of the dark
