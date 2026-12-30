@@ -4692,7 +4692,7 @@ cannot be settled, and no Dark House may ritually brand a former slave.**
 | Order | What it is |
 |---|---|
 | **The Greywall Order** | human only: knights, and the squires, smiths, rangers and others who serve beside them, founded by **Tyberius Greyhide** because human strength was not enough. The Wall, the Thirteen Citadels, the **Black Raids**, and the **Dragon Core**. Earlier drafts call them **the Knight's Vigil** with **13 Castles** |
-| **The Endbodhi Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium**. Its four founders are **Nilrealm**, **Glorfarsall Elysium**, **Tyberiok the Knight Titan** and **Nalhsal**, the ancient Assassin King of the Eastern Peaks, who is valued for his **intelligence gathering** more than his assassinations. Called the Sacred Order until 30 December 2026 |
+| **The Endbodhi Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium**. Its four founders are **Nilrealm**, **Glorfarsall Elysium**, **Knight Titan Tyberius** and **Nalhsal**, the ancient Assassin King of the Eastern Peaks, who is valued for his **intelligence gathering** more than his assassinations. Called the Sacred Order until 30 December 2026 |
 | **The Northern Endbodhi Order** | the last defence after the Fae Wall was stripped |
 | **The Legion of Light** | **Arch-Saint Lady Shallon's** army, which drives the corruption out kingdom by kingdom in the Fourth Age |
 | **The Great Order of Light** | the City of Light's own, which the Greywall remnant joins |
