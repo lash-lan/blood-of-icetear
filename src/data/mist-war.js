@@ -129,7 +129,7 @@ export const HOSTS = [
     colour: '#8c97a1',
     ink: '#0d1114',
     seat: 'Isdowrath',
-    blurb: 'Human, and human only. They exist because one man watched the best human alive be casually outclassed by divine blood.',
+    blurb: 'Human, and human only, yet they guard every mortal race from whatever comes out of the south. They exist because one man watched the best human alive be casually outclassed by divine blood.',
     cry: 'When he finally fell, he fell facing south.',
     unique: {
       id: 'bulwark', rank: 'Bulwark', glyph: '♖', sight: 2, cost: 3,

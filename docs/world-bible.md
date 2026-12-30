@@ -2760,6 +2760,8 @@ every stone laid, and was crowned the **first Knight King of the Greywall Order.
 **The Order is the whole institution, not only its knights.** The knights are its
 fighting heart, and squires, smiths, rangers and others serve in it beside them.
 **Its rangers are a sect of their own, the Grey Iron Rangers.**
+**The Order is human only, but it protects all the mortal races** from everything
+that comes out of the south.
 **Isdowrath is a citadel of the Greywall Order**, and its knights belong to it.
 (Lash's decision, 30 December 2026. Before that the Order was called the Grey
 Knights.)
@@ -5254,7 +5256,7 @@ treated as the source rather than as a curiosity.**
    exception in existence, forced by Tartarus on Lilith through the gap
    Lucifial opened.
 2. **The third age is the Age of Kingdoms.**
-3. **The Greywall Order is human only.**
+3. **The Greywall Order is human only**, and it protects all the mortal races.
 4. **Fear is a Primordial Titan.**
 5. **Dragons are the firstborn of the five.**
 6. **Humanity was created three times, on three continents, by three hands.**
