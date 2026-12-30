@@ -4692,7 +4692,7 @@ cannot be settled, and no Dark House may ritually brand a former slave.**
 | Order | What it is |
 |---|---|
 | **The Greywall Order** | human only: knights, and the squires, smiths, rangers and others who serve beside them, founded by **Tyberius Greyhide** because human strength was not enough. The Wall, the Thirteen Citadels, the **Black Raids**, and the **Dragon Core**. Earlier drafts call them **the Knight's Vigil** with **13 Castles** |
-| **The Sacred Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium** |
+| **The Sacred Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium**. **Nalhsal**, the ancient Assassin King of the Eastern Peaks, is one of its founding members, valued for his **intelligence gathering** more than his assassinations |
 | **The Northern Sacred Order** | the last defence after the Fae Wall was stripped |
 | **The Legion of Light** | **Arch-Saint Lady Shallon's** army, which drives the corruption out kingdom by kingdom in the Fourth Age |
 | **The Great Order of Light** | the City of Light's own, which the Greywall remnant joins |
@@ -4701,6 +4701,7 @@ cannot be settled, and no Dark House may ritually brand a former slave.**
 | **The Order of the Stag** | one **Stag Knight**, one **Knight Errant**, one **Squire**, and **Stag Initiates** trained in case all three die. Founded after the Black Knight rose a third time |
 | **The Sun-Night Inquisitorium** | exists because the Black Sea Cults poison kingdoms from within rather than conquering them, **which is why information is its sharpest weapon** |
 | **The Mage Knights** | Nadring Hemarc's brotherhood, neither wizard nor knight |
+| **The Alliance of the North** | formed late in the Third Age by **Salomei**, **Nalhsal** and **Nadring Hemarc**. Nalhsal also represents the Sacred Order in it. It is not the Sacred Order |
 | **The Whisperers** | Floki's network |
 
 ### The enemies of the dark
