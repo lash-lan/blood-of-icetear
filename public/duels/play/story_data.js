@@ -356,7 +356,7 @@ export const PAGE=[
  ['The Blue Rangers at Snoweinter','"Smiths who had spent centuries forging armour tore burning beams off trapped civilians with their hands, opened escape routes, held them, and died inside them." *'],
  ['A lesson at the forge','"You didn\'t have to break it." "Then how would we know?" *'],
  ['What victory looks like','"Not banners. Not dead enemies. Children who had the luxury of being ridiculous." *'],
- ['The Grey Knights','"Human strength was not enough." It is carved over every door they have. *'],
+ ['The Greywall Order','"Human strength was not enough." It is carved over every door they have. *'],
  ['On gardens','"Gardens survived because walls surrounded them." *'],
  ['A cook\'s note, unsigned','The Baron takes his tea at six and his reports at seven. He asks after your family. He writes the answers down.'],
  ['A child\'s slate','Eleven strokes, in chalk. Under them, in a different hand: "Back in a week. Be good for Marra."']];

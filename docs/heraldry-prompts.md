@@ -280,4 +280,4 @@ frame
 The eleven human orders, Hearthwinter's eleven Elven Houses, Azaelion's eleven
 families and the Prime Gods all need their individual charges chosen first. The
 grammar fixes the shape and the colour for each, but somebody has to decide that
-the Grey Knights take the Wall and the Night Sisters take whatever they take.
+the Greywall Order takes the Wall and the Night Sisters take whatever they take.

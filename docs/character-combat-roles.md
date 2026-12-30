@@ -97,7 +97,7 @@ The clearest deliberate design in the archive: three brothers, three answers.
 
 | Who | Role | Basis |
 |---|---|---|
-| **Landervale Hemarc** | **Dragon knight.** Grey Knight, then commander of the Dragon Core, then a **Slayer Angel.** Bound an Ancient Grey Dragon's heart and survived Nara | Stated |
+| **Landervale Hemarc** | **Dragon knight.** Knight of the Greywall Order, then commander of the Dragon Core, then a **Slayer Angel.** Bound an Ancient Grey Dragon's heart and survived Nara | Stated |
 | **Nadring Hemarc** | **Spellblade.** He did not join a class, **he invented one.** A slash becomes a fire spell, a parry becomes an arcane barrier, a thrust carries lightning. Founded the **Mage Knights** after both wizards and knights rejected him | Stated |
 | **Dheivan Hemarc** | **Non-combatant**, and that is his arc. A model painter who avoids pressure. His redemption **requires soul synthesis with a Faelorn, which demands absolute trust**, from the one man who has never risked anything | Stated |
 
@@ -124,7 +124,7 @@ The clearest deliberate design in the archive: three brothers, three answers.
 | **Adamas** | **Holy swordsman.** The first human, wielder of the **Sword of Light**, fought the Primortal Duel and refused Lucifial twice | Stated |
 | **Evalon** | **Warlock, the first one.** The first human woman, who **accepted Lucifial's bargain and traded humanity's immortality for darker magic** | Stated |
 | **Gilgamesh the True King** | **Spear champion.** Killed Caligula with his father's spear and Solomon at the peak of Heaven's Throat | Stated |
-| **Tyberius Greyhide** | **Fortress commander and heavy knight.** First Knight King of the Grey Knights, built the Wall, **died facing south** | Stated |
+| **Tyberius Greyhide** | **Fortress commander and heavy knight.** First Knight King of the Greywall Order, built the Wall, **died facing south** | Stated |
 | **Godrian Greyhide** | **Guardian knight.** Great Protector of the Realm, killed by Conquest in front of his son | Stated |
 | **Victor Lash** | **Champion.** Solo frontline. Held the **Bridge of Carrion alone for a night** and broke Amelia in a single day | Stated |
 | **Sinbad-Sinodess** | **Gunslinger and naval commander.** King of the Seas, **invented the flintlock pistol and killed a Horseman of the Apocalypse with the first gun ever fired** | Stated |

@@ -15,7 +15,7 @@ two, two and nine to a side, so those are ranks rather than people.
 | | King | Queen | Champion | Rook | Bishop | Knight | Pawn |
 |---|---|---|---|---|---|---|---|
 | **Red Rangers** | **Solenyra Gravespine**, High Warden | **Hannarial Icetear**, Captain | **Anthurian Icetear**, Vice Captain | Winterguard | Moon Warrior | Tracker | Ranger |
-| **Grey Knights** | **Tyberius Greyhide**, first Knight King | **Landervale Hemarc**, Dragon Core | **the Grey King** | Wallwarden | Light Councillor | Black Raider | Squire |
+| **Greywall Order** | **Tyberius Greyhide**, first Knight King | **Landervale Hemarc**, Dragon Core | **the Grey King** | Wallwarden | Light Councillor | Black Raider | Squire |
 | **The Dark Host** | **Anthurian Bloodwing**, first Dark Lord | **Helena**, the Dark Angel | **Anubis the Lycan**, second Dark Lord | Lycan | Night Witch | Drake | Freedman |
 | **The Beast Lords** | **Ligarr**, Beast Lord King of the Leonar | **Tyranor**, the Goddess Behemoth | **Lycanor** | Behemoth | Moon Sprite | Garuda | Beastling |
 | **The Sacred Order** | **Arch-Saint Lady Shallon** | **Amelia**, the Saint Paragon | **Salomei**, Holy Knight Captain | Bastion Knight | Knight Sister | Night Sister | Novice |

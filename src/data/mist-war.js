@@ -124,7 +124,7 @@ export const HOSTS = [
   },
   {
     id: 'grey',
-    name: 'The Grey Knights',
+    name: 'The Greywall Order',
     short: 'Grey',
     colour: '#8c97a1',
     ink: '#0d1114',

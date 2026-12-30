@@ -1811,7 +1811,7 @@ Age holding back what the Garden Queen let through when she stripped the Wall.
 
 ### The South was not conquered
 
-The Grey Knights' first expeditions beyond the Wall found **forgotten demonic
+The Greywall Order's first expeditions beyond the Wall found **forgotten demonic
 strongholds festering beneath ruined mountains, ancient undead kingdoms stirring
 beneath abandoned cities, savage monster races multiplying beyond the maps**, and
 the petrified First Age servants.
@@ -1905,7 +1905,7 @@ spent eight years walking past "weathered statues of forgotten demigods watching
 in silence."**
 
 **Those are the defenders.** No document connects them, and it is a loaded gun
-sitting under the Grey Knights' feet.
+sitting under the Greywall Order's feet.
 
 | Place | What it is |
 |---|---|
@@ -2477,7 +2477,7 @@ call him out. He justifies it: they are familiars, and just tools.
 the early advantage and beats Conquest down. Then Conquest **fuses with his
 steed**, becomes the **Apocalypse Centaur**, and pierces Godrian with a hailstorm
 of golden arrows. **This is the moment Tyberius Greyhide watches his father die**,
-and the moment that founds the Grey Knights.
+and the moment that founds the Greywall Order.
 
 **Round 3. Sinodess kills War.** War fuses with his steed at the start and begins
 beating Sinbad down. Then Sinbad unlocks an unusual surge of energy, **his eyes
@@ -2738,7 +2738,7 @@ were an achievement."** And the Seven later murder Sederous. **The King of Scrap
 is killed by the followers of the woman whose entire philosophy his existence
 refutes.** The archive never says this, and it is the sharpest thing in it.
 
-### The Grey Knights, and why the Wall exists
+### The Greywall Order, and why the Wall exists
 
 Kneeling beside his father's body in an arena that moments earlier had roared
 with pride, **Tyberius Greyhide** understood the thing that would haunt him for
@@ -2746,8 +2746,8 @@ the rest of his life:
 
 > **Human strength was not enough.**
 
-**That is the founding emotion of the Grey Knights**, and it is why they are a
-human order. They exist because a human watched the best human who ever lived be
+**That is the founding emotion of the Greywall Order**, and it is why it is a
+human order. It exists because a human watched the best human who ever lived be
 casually outclassed by divine blood, and decided discipline would have to
 substitute for divinity forever.
 
@@ -2755,7 +2755,14 @@ Their first expeditions south found what section 13 lists, and the South turned
 out to be sleeping rather than conquered. No army could patrol that forever, so
 they built the **Great Grey Wall** and the **Thirteen Grey Citadels**. **Humanity
 had remarkably long lifespans during the Second Age**, so Tyberius lived to see
-every stone laid, and was crowned the **first Knight King of the Grey Knights.**
+every stone laid, and was crowned the **first Knight King of the Greywall Order.**
+
+**The Order is the whole institution, not only its knights.** The knights are its
+fighting heart, and squires, smiths, rangers and others serve in it beside them.
+**Its rangers are a sect of their own, the Grey Iron Rangers.**
+**Isdowrath is a citadel of the Greywall Order**, and its knights belong to it.
+(Lash's decision, 30 December 2026. Before that the Order was called the Grey
+Knights.)
 
 ---
 
@@ -3124,8 +3131,8 @@ make the world worthy of the name it already has.
 
 ### Everything else standing in this age
 
-- **The Grey Knights** hold the Wall, run the **Black Raids** beyond it every
-  year, and keep **Isdowrath** garrisoned past the point of sense. It once housed
+- **The Greywall Order** holds the Wall, runs the **Black Raids** beyond it every
+  year, and keeps **Isdowrath** garrisoned past the point of sense. It once housed
   over ten thousand brothers. **Roughly three hundred remain**, stretched across
   hundreds of miles of wall, *"less like a castle and more like a tomb built for
   giants."* **Landervale Hemarc** squires at **Dragon's Den** for eight years, and
@@ -3160,7 +3167,7 @@ make the world worthy of the name it already has.
 > calamities, corrupting land, flesh and reason wherever they fell.**
 
 **Tyberius Greyhide met them at the front.** He slew horrors whose forms defied
-reason to buy civilians hours. Grey Knights died around him by the hundreds,
+reason to buy civilians hours. Knights of the Order died around him by the hundreds,
 **but none retreated while their Knight King still stood.** Surrounded by Black Sea
 devils he fought until neither his body nor his sword could rise.
 
@@ -3168,7 +3175,7 @@ devils he fought until neither his body nor his sword could rise.
 
 And then the thing that joins the two halves of the world:
 
-> The surviving Grey Knights gathered what remained of their order and **withdrew
+> The surviving knights gathered what remained of the Greywall Order and **withdrew
 > across the Eastern Seas to the Great City of Light**, carrying the traditions,
 > oaths and memory of the man who had spent his life ensuring others would never
 > see what had taken his father.
@@ -3176,12 +3183,12 @@ And then the thing that joins the two halves of the world:
 > Behind them, **the western continent slowly disappeared beneath the consuming
 > darkness.**
 >
-> **For as long as a Grey Knight still drew breath, the wall he had truly built
+> **For as long as a knight of the Greywall still drew breath, the wall he had truly built
 > was never made of stone. It was made of unwavering resolve.**
 
-**So the Grey Knights become part of the City of Light**, which means Shallon's
-city eventually houses both the Great Order of Light and the remnant of the Grey
-Knights. **That is the bridge between the western story and the eastern one.**
+**So the Greywall Order becomes part of the City of Light**, which means Shallon's
+city eventually houses both the Great Order of Light and the remnant of the
+Greywall Order. **That is the bridge between the western story and the eastern one.**
 
 ---
 
@@ -3285,7 +3292,7 @@ would never truly end.**
 | **Vice Captain Lazorial** | descended from **the remnants of Solomon and Lazarus**. His family carried that shame for centuries, **every generation fighting twice as hard, twice as honorably, twice as selflessly, "not because anyone demanded it, but because they refused to let history define them"** |
 | **Captain Aquila the Wolf** | commander of the **Moon Rangers**, born of both Moon Elves and Dragon Elves. Cold, disciplined, unshakably loyal, hunting monsters beneath moonlight with supernatural precision |
 | **Salomei** | **"No order claimed her. No kingdom commanded her. She simply appeared wherever darkness grew strongest."** Nobody understood the source of her power, **but every veteran knew that when minds began breaking, Salomei was the shield that held them together** |
-| **Captain Landervale** | commander of the **Grey Knights' Dragon Core**, human or once human, carrying an Ancient Grey Dragon's bound soul |
+| **Captain Landervale** | commander of the **Greywall Order's Dragon Core**, human or once human, carrying an Ancient Grey Dragon's bound soul |
 
 **What happens.** Nara's smile changes the world: flowers bloom from black stone,
 warm winds carry perfumes no flower ever grew, music drifts with no musician
@@ -3395,7 +3402,7 @@ exception exists because somebody has to be able to hold both.
 - **Amelia slays Anthurian** and becomes the second Dark Lord. See section 21.
 - The **Knight Sisters** and the **Order of the Night Sisters** fight the temple
   war, losing the **Eastern Temple** first.
-- **Isdowrath falls**, and the Grey Knights' southernmost citadel is abandoned.
+- **Isdowrath falls**, and the Greywall Order's southernmost citadel is abandoned.
 
 ---
 
@@ -3501,7 +3508,7 @@ every discarded slave becomes another walker. Some rise as shambling corpses,
 others as hunched pale things that crawl on their fingertips and scream at the
 moon.
 
-**And the Sisterhood understands it better than the Grey Knights do.** At Isdowrath
+**And the Sisterhood understands it better than the Greywall Order does.** At Isdowrath
 a Light Councillor places silver resonance needles around a wounded knight's
 stomach and the Gore-Crawler wound **actually hisses**, venting thin black vapour.
 
@@ -3512,7 +3519,7 @@ stomach and the Gore-Crawler wound **actually hisses**, venting thin black vapou
 > *"No."* The older woman looked toward the south through the narrow windows.
 > ***"What birthed it."***
 >
-> **To Grey Knights, monsters were enemies. To the Sisterhood, they were
+> **To the Greywall Order, monsters were enemies. To the Sisterhood, they were
 > symptoms.**
 
 ---
@@ -3700,7 +3707,7 @@ anyone who could fight.
 And in the same hour, on the other continent, **humanity opens its war against
 the elves**, so the victory buys nothing.
 
-**Phase VIII, Isdowrath.** A few years on, she arrived at the Grey Knights'
+**Phase VIII, Isdowrath.** A few years on, she arrived at the Greywall Order's
 southernmost citadel with her own squad, as a **Sister of Light**, bringing aid
 against the darkness pushing up from the south. By then she was a **Saint Knight**, a
 paladin of the Light serving under **Arch-Saint Lady Shallon**, and in the
@@ -4300,7 +4307,7 @@ and **Voluntary Power Sealing**.
 
 Three sons, three answers to hardship, and the design is deliberate.
 
-**Landervale**, the middle brother. Grey Knight, then commander of the **Dragon
+**Landervale**, the middle brother. Knight of the Greywall Order, then commander of the **Dragon
 Core**, then a Slayer Angel. He squired eight years at Dragon's Den, found and
 bound an Ancient Grey Dragon's heart, and survived Nara. **The five principles he
 found common to every chronicle in the Royal Archives are the Path of Vaen in
@@ -4431,7 +4438,7 @@ comfort, conversation, confidence**, and taught her to read a heart within momen
 of meeting it. **Kindness was more disarming than beauty.**
 
 She took all of it to a hot spring inn in the **Lantana Peaks**, where merchants,
-pilgrims, rangers and Grey Knights climbed the passes **carrying wounds no
+pilgrims, rangers and knights of the Greywall climbed the passes **carrying wounds no
 battlefield surgeon could see.** And what people remembered was that **she
 remembered their names and their stories.**
 
@@ -4592,7 +4599,7 @@ the ones who were asked. See section 12.
   Abyss.
 - **Gilgamesh the True King**, Abel's oldest son, who killed Caligula with his
   father's spear and Solomon at the peak of Heaven's Throat.
-- **Tyberius Greyhide**, first Knight King of the Grey Knights, who built the Wall
+- **Tyberius Greyhide**, first Knight King of the Greywall Order, who built the Wall
   and **died facing south.**
 - **The Grey King**, who sealed the Demon Breach twice, revealed **Seren State**,
   and wanders the Third Age as **Fang** because he has been healing for two ages.
@@ -4682,12 +4689,12 @@ cannot be settled, and no Dark House may ritually brand a former slave.**
 
 | Order | What it is |
 |---|---|
-| **The Grey Knights** | human only, founded by **Tyberius Greyhide** because human strength was not enough. The Wall, the Thirteen Citadels, the **Black Raids**, and the **Dragon Core**. Earlier drafts call them **the Knight's Vigil** with **13 Castles** |
+| **The Greywall Order** | human only: knights, and the squires, smiths, rangers and others who serve beside them, founded by **Tyberius Greyhide** because human strength was not enough. The Wall, the Thirteen Citadels, the **Black Raids**, and the **Dragon Core**. Earlier drafts call them **the Knight's Vigil** with **13 Castles** |
 | **The Sacred Order** | the two bastions, the Winter King's seals, and the **Training and Research Consortium** |
 | **The Northern Sacred Order** | the last defence after the Fae Wall was stripped |
 | **The Legion of Light** | **Arch-Saint Lady Shallon's** army, which drives the corruption out kingdom by kingdom in the Fourth Age |
-| **The Great Order of Light** | the City of Light's own, which the Grey Knight remnant joins |
-| **The Knight Sisters**, and the **Order of the Night Sisters** | hunters dressed in white and crimson. **Light Councillors**, silver resonance needles, cleansing oils. **To Grey Knights, monsters were enemies. To the Sisterhood, they were symptoms** |
+| **The Great Order of Light** | the City of Light's own, which the Greywall remnant joins |
+| **The Knight Sisters**, and the **Order of the Night Sisters** | hunters dressed in white and crimson. **Light Councillors**, silver resonance needles, cleansing oils. **To the Greywall Order, monsters were enemies. To the Sisterhood, they were symptoms** |
 | **The Seven Knights of Determination** | Arthur's own, containing at least two beings far older than they appear: **Salomei as Lord Zeta**, and Merlin |
 | **The Order of the Stag** | one **Stag Knight**, one **Knight Errant**, one **Squire**, and **Stag Initiates** trained in case all three die. Founded after the Black Knight rose a third time |
 | **The Sun-Night Inquisitorium** | exists because the Black Sea Cults poison kingdoms from within rather than conquering them, **which is why information is its sharpest weapon** |
@@ -4822,7 +4829,7 @@ geometry, no symbols of ideas. The idea arrives through the object.
 Already in use across the archive: **the tree** (elven lineage), **the tear**
 (Icetear), **the raven** and **the black feathered cloak**, **the phoenix
 feather**, **the thorn, the spine, the bloom and the fall** (the four Dark
-Houses), **the star** (Gravespine), **the wall** (the Grey Knights), **the
+Houses), **the star** (Gravespine), **the wall** (the Greywall Order), **the
 stag** (the Order of the Stag), **the wing** (Whitewing, Bloodwing, the Golden
 Wings), **the constellation** (the Celestial Titans), and **the broken chain**.
 
@@ -4929,7 +4936,7 @@ arrangement corrected.
 The rules above are enough to produce the rest, and these are not done yet:
 **Hearthwinter's eleven Elven Houses**, each of which must trace to one of the
 three Western trees. **The eleven human orders**, all enclosed, with the
-enclosure chosen to say what they protect, so the Grey Knights take the Wall and
+enclosure chosen to say what they protect, so the Greywall Order takes the Wall and
 the Order of the Stag takes a stag within a ring. **The five Gypsy tribes**,
 worn rather than flown, one per element. **The Ice Kingdom of Azaelion's eleven
 families headed by Icetear.** And **the Prime Gods**, each a natural form rather
@@ -5124,7 +5131,7 @@ knowing so it is not mistaken for canon drift.
 | Game layer | Canon |
 |---|---|
 | **New Albion** | the Western Continent |
-| **The Knight's Vigil**, with **13 Castles** | the Grey Knights and the thirteen Grey Citadels |
+| **The Knight's Vigil**, with **13 Castles** | the Greywall Order and the thirteen Grey Citadels |
 | **The Pendragons** | the Penfyres |
 | **The Sanguine's Conclave** | the vampires |
 | **King Dracule Sanguinarr**, First King of the Night, in the **Kingdom of Maw** | Dracule Strigorra |
@@ -5217,7 +5224,7 @@ treated as the source rather than as a curiosity.**
 | Who shaped the Beast Lords | **Freyva and Glorion**, to cull corruption and sustain the world |
 | Tiamel's parentage | **Osiris the Ancient Dragon King** and **Galatrel, Hansall's sister.** Two Osirises, one divine and one a king of his line. Both earlier accounts were right |
 | Why Cain killed Abel | **Jealousy of Abel's friendship with the elf Glorfarsall**, with Lucifial whispering |
-| Where the Grey Knights come from | **Tyberius Greyhide**, after watching Conquest kill his father. **Human only** |
+| Where the Greywall Order comes from | **Tyberius Greyhide**, after watching Conquest kill his father. **Human only** |
 | What the Path of Vaen is for | It unlocks **Vaen State**, and it is the discipline **Slayer Angels** need to hold light and darkness at once |
 | What the northern mist is | **Akidna**, imprisoned beneath the Northern Sea by Mór-Ríoghain, Triton and Neptune. It is leaking out of her |
 | Why humanity is mortal | **Evalon traded its immortality in fear**, and the vial is in the Abyss |
@@ -5247,7 +5254,7 @@ treated as the source rather than as a curiosity.**
    exception in existence, forced by Tartarus on Lilith through the gap
    Lucifial opened.
 2. **The third age is the Age of Kingdoms.**
-3. **The Grey Knights are human only.**
+3. **The Greywall Order is human only.**
 4. **Fear is a Primordial Titan.**
 5. **Dragons are the firstborn of the five.**
 6. **Humanity was created three times, on three continents, by three hands.**
@@ -5360,7 +5367,7 @@ Not a plan, just the ten places where the archive is already loaded and nobody h
 pulled the trigger.
 
 1. **Heaven's Throat's golden statues**, foretold to come to life if the empire was
-   threatened, with Dragon's Den carved into the same mountain and Grey Knights
+   threatened, with Dragon's Den carved into the same mountain and knights of the Order
    walking past them every day.
 2. **Glorfarsall Elysium is still alive and hidden**, and his reason for existing
    is a murdered human boy.

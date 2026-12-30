@@ -189,7 +189,7 @@ banner are in `docs/chess-piece-art.md`.
 
 | Banner | Material | The one detail |
 |---|---|---|
-| **Grey Knights** | weathered grey steel and dark stone, no gold | a single deep red enamel mark at the collar |
+| **Greywall Order** | weathered grey steel and dark stone, no gold | a single deep red enamel mark at the collar |
 | **The Dark Host** | blackened iron and violet enamel | one aging white feather |
 | **The Beast Lords** | horn, hide and green bronze | the pieces are beasts rather than people |
 | **The Sacred Order** | white stone and old gold, the only banner allowed gold | a frost rimed edge |

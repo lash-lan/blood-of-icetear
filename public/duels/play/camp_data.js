@@ -62,7 +62,7 @@ meet:[
  ['V','You are standing on my foot.'],
  ['H','I am nowhere near your foot.'],
  ['V','No. But you were about to be. People walk in here looking up at the Wall, and I have only the one good one left.'],
- ['V','Vordain. Chronicler to the Grey Knights. I write down what we kill, so that the next boy knows where to hit it.'],
+ ['V','Vordain. Chronicler. I write down what we kill, so that the next boy knows where to hit it.'],
  {if:g=>g.with('D'),then:[['D','You have drawn it with its mouth shut. It never had its mouth shut.']],else:[['S','You have left pages empty.']]},
  ['V','Yes. The last artist went out to get a better look. I have his pencils. He did not need them back.'],
  {ask:[
