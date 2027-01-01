@@ -2,6 +2,7 @@
 import SectionLayout from '../layouts/SectionLayout.astro';
 import IcetearFilm from '../components/IcetearFilm.astro';
 import { SECTIONS, STORIES, storyHref, ageBySlug, storyArt } from '../data/content.js';
+import { MADE_WITH_WARM } from '../data/made-with.js';
 
 const latest = [...STORIES].reverse();
 
@@ -43,6 +44,7 @@ const HALL_IMAGE = {
         I've always believed that the most powerful tales are the ones
         that <strong>were never supposed to be told</strong>.
       </p>
+      <p class="about-text">{MADE_WITH_WARM}</p>
     </section>
 
     <div class="ornament reveal">✦</div>

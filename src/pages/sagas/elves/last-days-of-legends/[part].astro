@@ -1,4 +1,5 @@
 ---
+import { MADE_WITH_SHORT } from '../../../../data/made-with.js';
 import SiteHeader from '../../../../components/SiteHeader.astro';
 import MoodAtmosphere from '../../../../components/MoodAtmosphere.astro';
 import ReadAloud from '../../../../components/ReadAloud.astro';
@@ -35,7 +36,7 @@ const VIDEO_HTML = `<figure class="scene-video">
     <source src="/video/raastali-crowley.mp4" type="video/mp4" />
     Your browser cannot play this video.
   </video>
-  <figcaption>Round One &middot; Raastali and Crowley</figcaption>
+  <figcaption>Round One &middot; Raastali and Crowley<span class="made-with">${esc(MADE_WITH_SHORT)}</span></figcaption>
 </figure>`;
 
 const renderPara = (c, p, idx) => {
@@ -187,6 +188,16 @@ const tracks = sagaTracks(part.slug, part.chapters);
       font-size: 0.64rem; letter-spacing: 0.24em; text-transform: uppercase;
       color: var(--dim);
       border-top: 1px solid var(--line);
+    }
+    /* how the film was made, in Lash's words: readable, not shouted */
+    .scene-video .made-with {
+      display: block;
+      margin: 0.55rem auto 0;
+      max-width: 34rem; text-wrap: balance;
+      font-family: 'EB Garamond', Georgia, serif;
+      font-size: 1rem; line-height: 1.5; letter-spacing: 0; text-transform: none;
+      font-style: italic;
+      color: var(--text, #c5ced5);
     }
 
     /* ─── CHAPTER DRAWER ─── */
