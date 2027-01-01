@@ -1,0 +1,238 @@
+---
+import SectionLayout from '../layouts/SectionLayout.astro';
+import { FILMS, FILM_GROUPS, CHANNEL } from '../data/films.js';
+import { MADE_WITH_SHORT } from '../data/made-with.js';
+
+const first = FILMS[0];
+const watch = (f) => `https://www.youtube.com/watch?v=${f.youtube}`;
+// Everything the player needs when a visitor picks another film.
+const forPlayer = FILMS.map(({ slug, title, youtube, time, part, line, story }) => ({ slug, title, youtube, time, part, line, story: story ?? '' }));
+---
+<SectionLayout
+  title="Films | Blood of Icetear"
+  description="Fifteen short films from the world of Blood of Icetear. Watch the First Age in order, from Abel's Stand to the last morning of Adamas."
+  theme="films"
+  current="films"
+  eyebrow="Story Films"
+  heading="The Films"
+  tagline="The First Age, told in twelve short films. After that, the Wall."
+  compact
+>
+  <div class="wrap">
+    <!-- ─── THE SCREEN ─── -->
+    <section class="screen" id="screen" aria-labelledby="nowTitle">
+      <div class="stage" id="stage">
+        <!-- Without JavaScript this is a plain link to the film on YouTube. -->
+        <a class="poster" id="poster" href={watch(first)} aria-label={`Play ${first.title}`}>
+          <img
+            id="posterImg"
+            src={`/films/${first.slug}-1280.webp`}
+            alt="" width="1280" height="720" fetchpriority="high"
+          />
+          <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" /></svg></span>
+        </a>
+      </div>
+
+      <div class="now">
+        <div class="now-text" aria-live="polite">
+          <p class="now-part"><span id="nowPart">{first.part}</span> &middot; <span id="nowTime">{first.time}</span></p>
+          <h2 class="now-title" id="nowTitle">{first.title}</h2>
+          <p class="now-line" id="nowLine">{first.line}</p>
+        </div>
+        <div class="now-go">
+          <button class="go go-next" id="next" type="button" hidden>
+            <span class="go-small">Next film</span>
+            <span class="go-name" id="nextName">{FILMS[1].title}</span>
+          </button>
+          <a class="go" id="story" href={first.story}>
+            <span class="go-small">Prefer to read?</span>
+            <span class="go-name">Read the story</span>
+          </a>
+        </div>
+      </div>
+      <p class="fine">{MADE_WITH_SHORT} Pressing play loads the film from YouTube.</p>
+    </section>
+
+    <!-- ─── THE LIST ─── -->
+    {FILM_GROUPS.map((g) => (
+      <section class="reel" aria-labelledby={`reel-${g.key}`}>
+        <header class="reel-head reveal">
+          <span class="band-label">{g.label}</span>
+          <h2 class="band-title" id={`reel-${g.key}`}>{g.title}</h2>
+          {g.note && <p class="band-note">{g.note}</p>}
+        </header>
+        <ol class:list={['frames', `frames-${g.key}`]}>
+          {FILMS.filter((f) => f.age === g.key).map((f) => (
+            <li>
+              <a class="frame" href={watch(f)} data-film={f.slug} aria-current={f === first ? 'true' : undefined}>
+                <span class="frame-pic">
+                  <img src={`/films/${f.slug}-640.webp`} alt="" loading="lazy" decoding="async" width="640" height="360" />
+                  <span class="frame-time">{f.time}</span>
+                </span>
+                {g.key === 'first' && <span class="frame-part">{f.part}</span>}
+                <span class="frame-title">{f.title}</span>
+                <span class="frame-line">{f.line}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+
+    <p class="channel"><a href={CHANNEL}>See the channel on YouTube</a></p>
+  </div>
+
+  <script type="application/json" id="filmData" set:html={JSON.stringify(forPlayer)} />
+
+  <script>
+    // Picking a film puts it on the screen; pressing play loads the YouTube
+    // player in its place. Nothing comes from YouTube before that.
+    type Film = { slug: string; title: string; youtube: string; time: string; part: string; line: string; story: string };
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const films: Film[] = JSON.parse($('filmData').textContent || '[]');
+    const stage = $('stage'), poster = $<HTMLAnchorElement>('poster'), pic = $<HTMLImageElement>('posterImg');
+    const next = $<HTMLButtonElement>('next'), story = $<HTMLAnchorElement>('story');
+    let at = 0;
+
+    function show(i: number, opts: { play?: boolean; scroll?: boolean; remember?: boolean } = {}) {
+      at = i;
+      const f = films[i], after = films[i + 1];
+      stage.querySelector('iframe')?.remove();
+      poster.hidden = false;
+      poster.href = `https://www.youtube.com/watch?v=${f.youtube}`;
+      poster.setAttribute('aria-label', `Play ${f.title}`);
+      pic.src = `/films/${f.slug}-1280.webp`;
+      $('nowPart').textContent = f.part;
+      $('nowTime').textContent = f.time;
+      $('nowTitle').textContent = f.title;
+      $('nowLine').textContent = f.line;
+      story.hidden = !f.story;
+      if (f.story) story.href = f.story;
+      next.hidden = !after;
+      if (after) $('nextName').textContent = after.title;
+      document.querySelectorAll<HTMLElement>('[data-film]').forEach((el) => {
+        if (el.dataset.film === f.slug) el.setAttribute('aria-current', 'true');
+        else el.removeAttribute('aria-current');
+      });
+      if (opts.remember) history.replaceState(null, '', `#${f.slug}`);
+      if (opts.scroll) $('screen').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (opts.play) play();
+    }
+
+    function play() {
+      const f = films[at];
+      const box = document.createElement('iframe');
+      box.src = `https://www.youtube-nocookie.com/embed/${f.youtube}?autoplay=1&rel=0&playsinline=1`;
+      box.title = `${f.title}, a film from Blood of Icetear`;
+      box.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      box.allowFullscreen = true;
+      box.referrerPolicy = 'strict-origin-when-cross-origin';
+      poster.hidden = true;
+      stage.append(box);
+      box.focus();
+    }
+
+    // Ctrl, Shift or a middle click still opens the film on YouTube.
+    const plain = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0);
+    poster.addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); play(); } });
+    next.addEventListener('click', () => show(at + 1, { play: true, scroll: true, remember: true }));
+    document.querySelectorAll<HTMLAnchorElement>('[data-film]').forEach((el) =>
+      el.addEventListener('click', (e) => {
+        if (!plain(e)) return;
+        e.preventDefault();
+        show(films.findIndex((f) => f.slug === el.dataset.film), { play: true, scroll: true, remember: true });
+      })
+    );
+
+    // /films#the-empty-chair opens on that film.
+    const fromAddress = () => films.findIndex((f) => f.slug === decodeURIComponent(location.hash.slice(1)));
+    const start = fromAddress();
+    show(start < 0 ? 0 : start, { scroll: start >= 0 });
+    addEventListener('hashchange', () => { const i = fromAddress(); if (i >= 0 && i !== at) show(i, { scroll: true }); });
+  </script>
+</SectionLayout>
+
+<style>
+  /* ─── the screen ─── */
+  .screen { scroll-margin-top: 5rem; }
+  .stage {
+    position: relative; aspect-ratio: 16 / 9; width: 100%;
+    /* never taller than the window, so the title below stays in sight */
+    max-width: calc((100vh - 15rem) * 16 / 9); min-width: min(100%, 34rem);
+    margin: 0 auto; background: #000;
+    box-shadow: 0 0 0 1px var(--line), 0 40px 120px -30px rgba(176, 118, 74, 0.30);
+  }
+  .stage :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .poster { position: absolute; inset: 0; display: block; overflow: hidden; }
+  .poster[hidden] { display: none; }
+  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .play {
+    position: absolute; left: 50%; top: 50%; width: 5.2rem; height: 5.2rem;
+    transform: translate(-50%, -50%);
+    display: grid; place-items: center; border-radius: 50%;
+    background: rgba(6, 8, 11, 0.72); border: 1px solid rgba(225, 231, 234, 0.55);
+    transition: background-color 0.35s ease, border-color 0.35s ease;
+  }
+  .play svg { width: 2.1rem; height: 2.1rem; fill: var(--textBright); }
+  .poster:hover .play, .poster:focus-visible .play { background: var(--accent); border-color: var(--textBright); }
+
+  .now {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem;
+    max-width: 62rem; margin: 2rem auto 0; align-items: start;
+  }
+  .now-part, .frame-part {
+    font-family: 'Cormorant SC', Georgia, serif; font-size: 0.82rem;
+    letter-spacing: 0.14em; color: var(--accent);
+  }
+  .now-title {
+    font-family: 'Cinzel', Georgia, serif; font-weight: 600; line-height: 1.15;
+    font-size: clamp(1.6rem, 3.4vw, 2.4rem); color: var(--textBright); margin: 0.3rem 0 0.7rem;
+  }
+  .now-line { max-width: 36rem; color: var(--text); font-size: 1.08rem; }
+  .now-go { display: flex; flex-direction: column; gap: 0.7rem; width: 17rem; }
+  .go {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    padding: 0.8rem 1.1rem; background: var(--card); border: 1px solid var(--line); border-radius: 2px;
+    color: var(--text); font: inherit; transition: border-color 0.35s ease, background-color 0.35s ease;
+  }
+  .go[hidden] { display: none; }
+  .go:hover, .go:focus-visible { border-color: rgba(197, 206, 213, 0.45); background: #151c23; }
+  .go-next { border-color: var(--accent); }
+  .go-small { display: block; font-size: 0.88rem; color: var(--textDim); line-height: 1.3; }
+  .go-name { display: block; font-family: 'Cinzel', Georgia, serif; color: var(--textBright); line-height: 1.35; }
+  .fine { max-width: 62rem; margin: 1.8rem auto 0; font-size: 0.92rem; color: var(--textDim); }
+
+  /* ─── the list ─── */
+  .reel { margin-top: 5.5rem; }
+  .reel-head { text-align: left; margin-bottom: 2rem; }
+  .frames {
+    list-style: none; display: grid; gap: 2.4rem 1.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  }
+  .frames-third, .frames-legend { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); max-width: 52rem; }
+  .frame { display: block; }
+  .frame-pic { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #000; margin-bottom: 0.9rem; outline: 1px solid var(--line); }
+  .frame-pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.4s cubic-bezier(0.16, 0.8, 0.24, 1); }
+  .frame:hover .frame-pic img, .frame:focus-visible .frame-pic img { transform: scale(1.04); }
+  .frame-time {
+    position: absolute; right: 0.5rem; top: 0.5rem; padding: 0.05rem 0.45rem;
+    font-size: 0.85rem; line-height: 1.5; font-variant-numeric: tabular-nums;
+    color: var(--textBright); background: rgba(6, 8, 11, 0.82);
+  }
+  .frame-part { display: block; }
+  .frame-title { display: block; font-family: 'Cinzel', Georgia, serif; font-size: 1.12rem; color: var(--textBright); line-height: 1.35; margin: 0.1rem 0 0.35rem; }
+  .frame-line { display: block; font-size: 0.98rem; line-height: 1.55; color: var(--textDim); }
+  .frame[aria-current] .frame-pic { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .channel { margin-top: 5rem; }
+  .channel a { color: var(--accentLight); border-bottom: 1px solid var(--accent); padding-bottom: 0.1rem; }
+  .channel a:hover { color: var(--textBright); }
+
+  @media (max-width: 760px) {
+    .now { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+    .now-go { width: 100%; }
+    .stage { max-width: none; min-width: 0; width: 100vw; margin-left: calc(50% - 50vw); }
+    .play { width: 4.2rem; height: 4.2rem; }
+    .reel { margin-top: 4rem; }
+  }
+</style>

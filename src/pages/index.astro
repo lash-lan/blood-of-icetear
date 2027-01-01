@@ -9,6 +9,7 @@ const latest = [...STORIES].reverse();
 const DESCRIPTIONS = {
   library: 'Shorter tales, gathered by the age of the world they belong to.',
   sagas:   'The long tellings. Whole lives and whole wars, followed through the peoples who carry them.',
+  films:   'Fifteen short films. The first humans, the brother they lost, and the kingdom that came after.',
   codex:   'The chronicle. Titans, mortals, realms, and relics, recorded age by age.',
   gallery: 'Faces and places of the world, kept somewhere they can still be looked at.',
   trial:   'A set of questions, and the figure of the age your nature answers to.',
@@ -19,6 +20,7 @@ const DESCRIPTIONS = {
 const HALL_IMAGE = {
   library:  '/images/stories/the-first-funeral.jpg',
   sagas:    '/images/rangers/the-verdant-gate.jpg',
+  films:    '/films/home-1600.webp',
   codex:    '/images/codex/thanatos.jpg',
   gallery:  '/images/codex/deep-reaches.jpg',
   trial:    '/images/codex/morrigan.jpg',
@@ -52,12 +54,12 @@ const HALL_IMAGE = {
     <!-- ─── THE FIVE HALLS ─── -->
     <div class="band-head reveal">
       <span class="band-label">Where to begin</span>
-      <h2 class="band-title">Five ways into the world</h2>
+      <h2 class="band-title">Seven ways into the world</h2>
     </div>
 
     <div class="grid grid-3 halls">
       {SECTIONS.map((s) => (
-        <a href={s.href} class:list={['tile', 'hall', 'reveal', { 'is-soon': s.comingSoon }]}>
+        <a href={s.href} class:list={['tile', 'hall', 'reveal', { 'is-soon': s.comingSoon, 'hall-wide': s.slug === 'films' }]}>
           <span class="hall-plate">
             <img src={HALL_IMAGE[s.slug]} alt="" loading="lazy" decoding="async" width="640" height="480" />
           </span>
@@ -100,6 +102,12 @@ const HALL_IMAGE = {
 </SectionLayout>
 
 <style>
+  /* The films take a whole row, first: seven halls, and no lonely last one. */
+  @media (min-width: 62rem) {
+    .hall-wide { grid-column: 1 / -1; order: -1; }
+    .hall-wide .hall-plate { aspect-ratio: 21 / 8; }
+    .hall-wide .hall-plate img { filter: contrast(1.04) brightness(0.95); }
+  }
   .about {
     max-width: 34rem;
     margin: 0 auto 1rem;

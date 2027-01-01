@@ -7,6 +7,7 @@
 export const SECTIONS = [
   { slug: 'library', name: 'Library',            kind: 'Short Stories',        href: '/library' },
   { slug: 'sagas',   name: 'The Great Sagas',    kind: 'Full Stories',         href: '/sagas' },
+  { slug: 'films',   name: 'Films',              kind: 'Story Films',          href: '/films' },
   { slug: 'codex',   name: 'Codex',              kind: 'Historical Chronicle', href: '/codex' },
   { slug: 'gallery', name: 'Hall of Memories',   kind: 'Image Gallery',        href: '/gallery' },
   { slug: 'trial',   name: 'Trial of Character', kind: 'Personality Quiz',     href: '/trial' },
@@ -263,6 +264,8 @@ export const THEMES = {
   library: theme('#9aa6ae', '#e1e7ea', '#5d6a73', '197,206,213', { bg: '#080d12' }),
   // the long tellings, where blood is spilled
   sagas: theme('#8b191c', '#c5ced5', '#5a0b0e', '160,120,120', { bg: '#080a0c' }),
+  // the films: firelight on a dark wall
+  films: theme('#b0764a', '#e1e7ea', '#6a4a33', '190,160,130', { bg: '#06080b' }),
   // the chronicle: stone and engraved metal
   codex: theme('#a08a63', '#e1e7ea', '#5f5340', '190,190,190', { bg: '#080d12' }),
   // faces and places, lit coldly
